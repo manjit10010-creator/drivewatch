@@ -1,0 +1,38 @@
+# DriveWatch: the API and the MLflow tracking UI.
+#   docker compose up --build          start both (first build takes a few minutes)
+#   docker compose up --build api      the API alone
+#   docker compose down                stop and remove the containers (your data/ folder is not touched)
+# API: http://localhost:8000/docs      MLflow UI: http://localhost:5000
+#
+# The repo is mounted at /workspace in both containers. That is on purpose: the registered model's artifact path was
+# recorded as /workspace/mlruns/..., and the warehouse, the model registry and the feedback database all live in
+# the repo folder (data/, mlflow.db and mlruns/ are not in Git).
+# On a fresh clone those do not exist yet: the API still starts, /health answers 503 with a message saying what is
+# missing, and the README explains how to build the data. After building it, restart the API: docker compose restart api
+
+services:
+  api:
+    build:
+      context: docker/api          # Dockerfile.slim copies requirements.txt from this folder
+      dockerfile: Dockerfile.slim
+    image: drivewatch-api:slim
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/workspace
+    restart: unless-stopped
+    healthcheck:                   # "the process answers" (/docs), not "the data exists" (that is /health)
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/docs')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  mlflow:
+    build: docker/mlflow
+    image: drivewatch-mlflow:latest
+    ports:
+      - "5000:5000"
+    volumes:
+      - .:/workspace
+    restart: unless-stopped        # on a fresh clone both services may create mlflow.db at the same moment; a retry settles it
