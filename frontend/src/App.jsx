@@ -1,52 +1,41 @@
 import { useEffect, useState } from 'react'
+import { getJson } from './api'
+import FleetBoard from './components/FleetBoard'
 
-export default function App() {
-  const [state, setState] = useState({ loading: true })
+function ApiStatus() {
+  const [up, setUp] = useState(null)
 
   useEffect(() => {
-    fetch('/api/health')
-      .then(async (res) => {
-        const body = await res.json().catch(() => null)
-        setState({ loading: false, status: res.status, ok: res.ok, body })
-      })
-      .catch((err) => setState({ loading: false, error: String(err) }))
+    getJson('/health')
+      .then(() => setUp(true))
+      .catch(() => setUp(false))
   }, [])
 
-  let badge = 'bg-slate-600'
-  let label = 'Checking...'
-  if (!state.loading) {
-    if (state.error) {
-      badge = 'bg-red-600'
-      label = 'API not reachable'
-    } else if (state.ok) {
-      badge = 'bg-emerald-600'
-      label = 'API is up'
-    } else {
-      badge = 'bg-amber-600'
-      label = 'API answered with an error (HTTP ' + state.status + ')'
-    }
-  }
+  const dot = up === null ? 'bg-slate-500' : up ? 'bg-emerald-500' : 'bg-red-500'
+  const text = up === null ? 'Checking API' : up ? 'API up' : 'API unavailable'
 
   return (
+    <div className="flex items-center gap-2 text-sm text-slate-400">
+      <span className={'inline-block h-2.5 w-2.5 rounded-full ' + dot} />
+      {text}
+    </div>
+  )
+}
+
+export default function App() {
+  return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
-      <header className="border-b border-slate-800 px-8 py-5">
-        <h1 className="text-2xl font-semibold tracking-tight">DriveWatch</h1>
-        <p className="text-sm text-slate-400">Which drives should be replaced first?</p>
+      <header className="flex items-center justify-between border-b border-slate-800 px-8 py-5">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">DriveWatch</h1>
+          <p className="text-sm text-slate-400">Which drives should be replaced first?</p>
+        </div>
+        <ApiStatus />
       </header>
 
-      <main className="mx-auto max-w-3xl px-8 py-10">
-        <h2 className="mb-4 text-lg font-medium">Connection check</h2>
-        <span className={'inline-block rounded-full px-3 py-1 text-sm font-medium ' + badge}>
-          {label}
-        </span>
-
-        <pre className="mt-6 overflow-auto rounded-lg border border-slate-800 bg-slate-900 p-4 text-sm text-slate-300">
-          {state.loading
-            ? 'Waiting for /api/health ...'
-            : state.error
-              ? state.error
-              : JSON.stringify(state.body, null, 2)}
-        </pre>
+      <main className="mx-auto max-w-6xl px-8 py-8">
+        <h2 className="mb-5 text-lg font-medium">Fleet board</h2>
+        <FleetBoard />
       </main>
     </div>
   )
