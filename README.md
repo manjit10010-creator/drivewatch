@@ -1,8 +1,8 @@
 # DriveWatch
 
-DriveWatch scores every hard drive in a fleet each day for its chance of failing within 30 days, using Backblaze's public Drive Stats data. It is built end to end: scrape and download, process with Spark, store in a DuckDB warehouse, train and select a model, serve it with FastAPI, and (Phase 6) explore it in a Streamlit app, all run by a daily pipeline.
+DriveWatch scores every hard drive in a fleet each day for its chance of failing within 30 days, using Backblaze's public Drive Stats data. It is built end to end: scrape and download, process with Spark, store in a DuckDB warehouse, train and select a model, serve it with FastAPI, and explore it in a React web app. A daily pipeline to run it all is planned.
 
-**Status:** Phases 1 to 5 are done on a development sample of three drive models. The Streamlit app, the daily pipeline and drift monitoring (Phase 6) are not built yet. The final test-month evaluation has not been run: all results below are validation results.
+**Status:** Phases 1 to 5 are done on a development sample of three drive models. Phase 6 is in progress: the fleet board, drive inspector, "Why this score" panel and alert triage work; the what-if panel, pipeline status, time machine, daily pipeline and drift monitoring are not built yet. The final test-month evaluation has not been run: all results below are validation results.
 
 ## Problem framing
 
@@ -46,29 +46,32 @@ flowchart LR
     D --> I["FastAPI service"]
     H --> I
     G --> I
-    I --> J["Streamlit app<br/>(Phase 6, not built yet)"]
+    I --> J["React app<br/>served by nginx"]
 ```
 
 | Layer | Contents | Where |
 |---|---|---|
-| Bronze | Downloaded zips and CSVs, converted to Parquet, untouched | `data/bronze/` |
+| Bronze | Downloaded zips, plus one Parquet file per day with every column kept as text | `data/bronze/`, `data/bronze_parquet/` |
 | Silver | One unified schema, typed, deduplicated, bad rows quarantined | `data/silver/` (Parquet, zstd, by year and month) |
 | Gold | Star schema (`fact_daily_smart`, `fact_failures`, `dim_drive`, `dim_model`, `dim_date`), labels, features, `fleet_scores` | `data/gold/drivewatch.duckdb` |
 
 Data, the DuckDB file, `mlflow.db` and `mlruns/` are git-ignored; everything can be rebuilt from the raw files with the steps below.
 
-## Run the API with Docker Compose
+## Run with Docker Compose
 
 ```powershell
 docker compose up --build
 ```
 
-This starts two services:
+This starts three services:
 
+- `web` (the app) on http://localhost:8080
 - `api` on http://localhost:8000 (interactive docs at `/docs`)
 - `mlflow` on http://localhost:5000
 
-On a fresh clone there is no data and no registered model, so the API starts but `/health`, `/fleet/risk`, `/drive/{serial}` and `POST /feedback` answer **HTTP 503** with a message saying the warehouse could not be opened. Build the data first (next section), then run `docker compose restart api`.
+`api` starts only after `mlflow` is healthy, so the first start takes about half a minute.
+
+On a fresh clone there is no data and no registered model, so the API starts but `/health` and the endpoints that read the warehouse answer **HTTP 503** with a message saying the warehouse could not be opened. Build the data first (next section), then run `docker compose restart api`.
 
 ### Endpoints
 
@@ -77,10 +80,31 @@ On a fresh clone there is no data and no registered model, so the API starts but
 | `GET /health` | Liveness, model version, data date |
 | `GET /fleet/risk?top=&model=&date=` | Ranked list of the riskiest drives (top 1 to 1000) |
 | `GET /drive/{serial}` | One drive's score history |
+| `GET /drive/{serial}/explain` | Latest score of one drive and its top 5 contributing features |
 | `POST /predict` | Score one drive-day from its 25 ready-made features (at least 20 must be filled in) |
 | `POST /feedback`, `GET /feedback` | Ops marks an alert true or false positive; list the answers |
 
 Every response carries an `X-Process-Time-ms` header. `POST /predict` takes about 8 ms. Each prediction writes one JSON log line to the logger `drivewatch.predictions`.
+
+## The app
+
+React (Vite, JavaScript, Tailwind, React Router, Recharts) in `frontend/`. The browser calls `/api/...`; nginx (in Compose) or the Vite dev server (in development) forwards those calls to the API.
+
+| Screen | What it shows |
+|---|---|
+| Fleet board | Drives ranked by risk, with filters kept in the address |
+| Drive inspector | Score history, SMART charts and "Why this score" |
+| Alerts | High-risk drives to mark as a real problem or a false alarm |
+
+For frontend development (needs Node), with the API running on port 8000:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Then open http://localhost:5173.
 
 ## Build the data from scratch
 
@@ -97,10 +121,10 @@ docker build -t drivewatch-spark docker/spark
 docker build -t drivewatch-ml docker/ml
 docker build -t drivewatch-api:slim -f docker/api/Dockerfile.slim docker/api
 
-# 2. Bronze: manifest, download, convert to Parquet (repeat per year)
+# 2. Bronze: manifest, download, convert to Parquet (both years; step 3 keeps up to 2026-06-30)
 python -m src.ingest.scraper
-python -m src.ingest.downloader --years 2025
-python -m src.ingest.to_parquet --years 2025
+python -m src.ingest.downloader --years 2025 2026
+python -m src.ingest.to_parquet --years 2025 2026
 python -m src.ingest.check_parquet
 
 # 3. Silver, quality checks, gold, drive-model specs
@@ -162,6 +186,7 @@ A global model matched dedicated per-drive-model models within each drive model,
 - **Lifetime counters** (`smart_9`, `smart_12`, `smart_193`) carry weight in the model without a clear physical explanation; they may mark drive cohorts.
 - **`/predict` requires at least 20 of the 25 features;** this threshold was set from the three development models and must be re-checked after widening.
 - **Scores exist for June 2026 only.** History for a "time machine" view needs earlier scoring.
+- **No frontend tests yet.**
 - **Drift:** the share of drives in the `high` band on 2026-06-30 was 1.4% against 1.07% on validation, a mild shift to watch in Phase 6.
 
 ## Repo layout
@@ -172,11 +197,11 @@ src/etl/         Spark jobs, quality checks, gold build
 src/features/    labels, training features, scoring features
 src/models/      training, selection, comparison, registry, risk bands, fleet scoring
 src/api/         FastAPI service
-app/             Streamlit app (Phase 6)
-pipelines/       daily DAG (Phase 6)
+frontend/        React app, nginx config, Dockerfile
+pipelines/       daily DAG (not built yet)
 docker/          spark, ml, api, mlflow images
 reports/         selected features, risk bands
-tests/           113 API tests plus ingest tests
+tests/           116 API tests plus ingest tests
 docs/            model_card.md, decisions.md
 data/            git-ignored: bronze/ silver/ gold/ feedback.db
 ```
@@ -196,5 +221,8 @@ Runs the API tests inside the slim image against fakes and in-memory databases, 
 - [x] Phase 3: labels and features (development sample)
 - [x] Phase 4: modeling and model selection (validation)
 - [x] Phase 5: FastAPI service, tests, Docker Compose
-- [ ] Phase 6: Streamlit app, daily pipeline, drift checks and retrain rule
+- [ ] Phase 6 (in progress)
+  - [x] React app: fleet board, drive inspector, "Why this score", alert triage, Compose service
+  - [ ] What-if panel, pipeline status, time machine
+  - [ ] Daily pipeline, drift checks and retrain rule
 - [ ] Widen to all drive models, then run the test month once and publish the model card

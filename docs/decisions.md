@@ -83,28 +83,6 @@ CPU is an i9-13900HX (24 cores, 32 logical). The plan's rule (cores minus 2) giv
 - Feature selection used the validation period, so the validation score of the chosen set is slightly optimistic; the test period is the unbiased figure.
 
 
-## Phase 4: LightGBM and feature selection (2026-11-07, validation only; test period untouched)
-
-**Setup.** LightGBM trained on all positive rows plus 3% of healthy rows (train 2025-02-01..2025-11-30). Metrics are exact on the full validation period (8,556,532 rows, 9,668 positives, 0.113%). Every run is logged in MLflow (experiment `drivewatch-phase4`) and saved in `reports/lgbm_*.json`. All numbers are single-seed; run-to-run noise is about 0.005 PR-AUC, so smaller differences are treated as ties.
-
-**Result.** Best validation PR-AUC is about 0.19 (logistic regression 0.1558; rule baselines 0.0075 and 0.0256). ROC-AUC is not better than the logistic regression (about 0.86 for both). Recall at 1% false-alarm rate is about 0.60 (logistic regression 0.574).
-
-**Decisions.**
-1. Dropped the left-censored features `days_in_data` and `days_since_first_nonzero_*`: PR-AUC 0.1904 without against 0.1891 with them (no cost), and the model now relies on `smart_197_raw` and `err_days30_smart_197` instead of a feature whose meaning shifts over calendar time.
-2. No class weighting: `scale_pos_weight` 5 gave 0.1812 against 0.1891. Undersampling healthy rows to 3% is kept; 10% gave 0.1785 at 100 trees for about 3x the data.
-3. Use 100 to 200 trees: validation PR-AUC fell with more trees in every run. Regularization (15 leaves, min child 500) changed the best score by about 0.003, which is within noise.
-4. Feature selection (`src/models/select_features.py`, `reports/feature_selection.json`): 8 constant `miss_smart_*` flags dropped; 12 highly correlated duplicates dropped (|rho| >= 0.95, simpler feature kept); 29 features left; ranked by permutation importance. Five features did not hurt when permuted: `delta7_smart_198`, `delta7_smart_199`, `temp_std_7`, `smart_199_raw`, `smart_198_raw`.
-5. Selected set: the top 25 by permutation importance (`reports/selected_features_25.txt`). Exact validation PR-AUC at 200 trees: all 49 features 0.1925, 29 features 0.1873, top 25 0.1914, top 15 0.1869. These are within noise of each other, so this is a judgment, not a pass of the 1% rule: the top 25 keeps temperature and the raw reallocated-sector count, which the top 15 loses.
-
-**Checks.** Grouped by drive (20% of drives held out, train period): PR-AUC 0.174 to 0.178 against 0.150 for the logistic regression, so the model generalises to unseen drives. SHAP: reallocated sectors (5), pending sectors (197), uncorrectable errors (187) and temperature raise risk, as expected.
-
-**Open items and known limits.**
-- `smart_9_raw` (power-on hours), `smart_12_raw` (power cycles) and `smart_193_raw` (load cycles) are important in SHAP, but their effect is not a clear physical failure signal. They may identify drive cohorts or models. Removing them lowered PR-AUC by about 0.005 to 0.008. To be tested with per-model-family models.
-- The SHAP direction of `delta30_smart_197` (negative) and `n_obs_30` (negative) is unexplained; rank correlation is only a rough summary of non-monotone effects.
-- The weighted PR-AUC printed by `select_features.py` is about 0.02 lower than the exact value (0.171 against 0.1914 for the same 25 features). Use it only to compare feature sets, never as a reported result.
-- Feature selection used the validation period, so the validation score of the chosen set is slightly optimistic; the test period is the unbiased figure.
-
-
 ## Phase 4: global model against per-model-family models (2026-11-07, validation only; test period untouched)
 
 Same top-25 features, LightGBM settings (15 leaves, min child 500) and 3% healthy-row sampling for all variants; exact validation metrics; single seed (`src/models/compare_models.py`, `reports/compare_models.json`).
@@ -187,3 +165,19 @@ The weekly precision at top K (0.54 at K = 20) is about twice the distinct-drive
 - **Tests (`tests/`, 113 tests) never touch real data.** The model is a small fake with LightGBM's `predict` interface, the warehouse is a few rows in an in-memory DuckDB, and the feedback database is a temporary SQLite file. They cover the validation rules, scoring, `/feedback`, the three fleet endpoints (including SQL-injection attempts in `model` and the serial number, and a broken warehouse giving 503), and the fresh-clone behaviour. Two deliberate regressions (validator switched off, contributions unsorted) made the tests fail, so they do catch breakage. They run in the slim image with `run_tests.ps1`; pytest and httpx are installed on the fly, not baked into the image. `pytest.ini` limits pytest to `tests/`, because `src/etl/spark_smoke_test.py` was being collected on Windows and needs PySpark.
 - **Slim image (`docker/api/Dockerfile.slim`):** `python:3.11-slim` plus only what the API imports: pinned FastAPI, uvicorn, pydantic, duckdb, lightgbm, numpy, pandas and `mlflow-skinny` (versions from `pip freeze` of the working image). No Spark, Java, scikit-learn or shap. 206 MB of content (911 MB on disk) against 806 MB (2.74 GB) for the development image. **Open:** `sqlalchemy` and `alembic` are still version ranges, not exact pins. The repo is mounted at `/workspace` on purpose, because the registered model's artifact path was recorded as `/workspace/mlruns/...`.
 - **The API starts on a fresh clone.** `data/`, `mlflow.db` and `mlruns/` are not in Git (the warehouse has 180M rows), so a fresh clone has no warehouse and no model. Instead of crashing, the API starts; `/health`, `/fleet/risk`, `/drive/{serial}` and `POST /feedback` answer 503 with a message saying the warehouse could not be opened and to build the data (see the README); `/predict` answers 503 if the model is missing. `GET /feedback` and `/docs` keep working. A tiny demo dataset in the repo was considered and not chosen: it would be one more thing to keep in step with the real tables.
+
+## Phase 6: React frontend instead of Streamlit
+
+- **Decision:** the app is a custom React frontend (Vite, JavaScript, Tailwind) in `frontend/`, replacing the Streamlit app in the plan.
+- **Why:** Streamlit felt very basic and inflexible.
+- **Proxy instead of CORS:** the browser calls `/api/...` on the same address as the app, and the Vite dev server (development) or nginx (Compose) forwards the call to the API. The API needs no CORS settings.
+- **Node on Windows for development**, so hot reload works. The Compose image builds the app inside Docker and serves it with nginx.
+- **Trade-off:** more code to write and maintain than Streamlit, and no frontend tests yet. The drive page has the two risk-band thresholds hard-coded, so they must be updated if `reports/risk_bands.json` changes.
+
+## Phase 6: Compose start order (2026-12-04)
+
+- **Problem:** on a fresh clone `mlflow` kept restarting with `table _alembic_tmp_tags already exists`.
+- **Likely cause (not observed directly):** `api` and `mlflow` built the new `mlflow.db` at the same time and left a temporary table behind. A restart cannot recover from that.
+- **Decision:** `mlflow` has a healthcheck on `/health`, and `api` starts only when it is healthy.
+- **Checked:** `mlflow` became healthy on two fresh clones; the full `check_compose.ps1` passed on the second, after the script was changed to wait for the API.
+- **Trade-offs:** startup takes about 30 seconds longer, and `api` does not start if `mlflow` never becomes healthy. A `mlflow.db` that is already half-built is not repaired by this change.
