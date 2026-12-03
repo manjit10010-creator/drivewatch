@@ -3,6 +3,7 @@ import { Link, Route, Routes } from 'react-router-dom'
 import { getJson } from './api'
 import FleetBoard from './components/FleetBoard'
 import DriveInspector from './components/DriveInspector'
+import AlertTriage from './components/AlertTriage'
 
 function ApiStatus() {
   const [up, setUp] = useState(null)
@@ -32,6 +33,14 @@ export default function App() {
           <h1 className="text-2xl font-semibold tracking-tight">DriveWatch</h1>
           <p className="text-sm text-slate-400">Which drives should be replaced first?</p>
         </Link>
+        <nav className="ml-auto mr-8 flex gap-6 text-sm text-slate-300">
+          <Link className="hover:text-white" to="/">
+            Fleet board
+          </Link>
+          <Link className="hover:text-white" to="/alerts">
+            Alerts
+          </Link>
+        </nav>
         <ApiStatus />
       </header>
 
@@ -47,6 +56,7 @@ export default function App() {
             }
           />
           <Route path="/drive/:serial" element={<DriveInspector />} />
+          <Route path="/alerts" element={<AlertTriage />} />
         </Routes>
       </main>
     </div>

@@ -24,3 +24,27 @@ export async function getJson(path, params = {}) {
   }
   return body
 }
+
+export async function postJson(path, data) {
+  const res = await fetch('/api' + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  })
+
+  let body = null
+  try {
+    body = await res.json()
+  } catch {
+    body = null
+  }
+
+  if (!res.ok) {
+    const detail = body && body.detail
+    let message = 'HTTP ' + res.status
+    if (typeof detail === 'string') message = detail
+    else if (Array.isArray(detail)) message = detail.map((d) => d.msg).join('; ')
+    throw new Error(message)
+  }
+  return body
+}
