@@ -1,6 +1,6 @@
 # DriveWatch: the API and the MLflow tracking UI.
 #   docker compose up --build          start both (first build takes a few minutes)
-#   docker compose up --build api      the API alone
+#   docker compose up --build api      the API (mlflow starts with it)
 #   docker compose down                stop and remove the containers (your data/ folder is not touched)
 # API: http://localhost:8000/docs      MLflow UI: http://localhost:5000
 #
@@ -16,6 +16,9 @@ services:
       context: docker/api          # Dockerfile.slim copies requirements.txt from this folder
       dockerfile: Dockerfile.slim
     image: drivewatch-api:slim
+    depends_on:                    # start order: mlflow builds mlflow.db first, so the two never create it together
+      mlflow:
+        condition: service_healthy
     ports:
       - "8000:8000"
     volumes:
@@ -35,7 +38,13 @@ services:
       - "5000:5000"
     volumes:
       - .:/workspace
-    restart: unless-stopped        # on a fresh clone both services may create mlflow.db at the same moment; a retry settles it
+    restart: unless-stopped
+    healthcheck:                   # healthy = the server answers; api waits for this
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 30s
 
   web:                             # the React app, built once and served by nginx: http://localhost:8080
     build:
