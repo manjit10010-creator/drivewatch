@@ -11,9 +11,9 @@ git clone https://github.com/manjit10010-creator/drivewatch $Dir
 Push-Location $Dir
 docker compose up --build -d
 
-Write-Host "--- waiting for MLflow on port 5000 (up to 2 minutes)"
+Write-Host "--- waiting for the API on port 8000 (up to 2 minutes)"
 for ($i = 0; $i -lt 30; $i++) {
-    curl.exe -s -f -o NUL http://localhost:5000/
+    curl.exe -s -f -o NUL http://localhost:8000/docs
     if ($LASTEXITCODE -eq 0) { break }
     Start-Sleep -Seconds 4
 }
