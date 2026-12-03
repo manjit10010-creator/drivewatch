@@ -52,3 +52,15 @@ def drive_history(cur, serial):
         "WHERE s.serial_number = ? ORDER BY s.date",
         [serial],
     ).fetchall()
+
+
+def latest_features(cur, serial, names):
+    """(date, {feature: value}) for the drive's latest scored day, or None if the drive has no features."""
+    cols = ", ".join(names)  # names come from the code (predict.FEATURES), never from the request
+    row = cur.execute(
+        f"SELECT date, {cols} FROM features_scoring WHERE serial_number = ? ORDER BY date DESC LIMIT 1",
+        [serial],
+    ).fetchone()
+    if row is None:
+        return None
+    return row[0], dict(zip(names, row[1:]))

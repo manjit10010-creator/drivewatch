@@ -12,6 +12,7 @@ import {
 } from 'recharts'
 import { getJson } from '../api'
 import RiskBadge from './RiskBadge'
+import WhyThisScore from './WhyThisScore'
 
 // Same thresholds as reports/risk_bands.json. Update here if the bands change.
 const SCORE_LINES = [
@@ -184,6 +185,8 @@ export default function DriveInspector() {
               <RiskBadge band={data.latest_band} />
             </Card>
           </div>
+
+          <WhyThisScore key={serial} serial={serial} />
 
           <div className="mb-4">
             <Chart

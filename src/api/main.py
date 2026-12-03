@@ -150,3 +150,22 @@ def drive(
     last = rows[-1]
     return DriveResponse(serial_number=serial, model=last[1], latest_date=last[0],
                          latest_score=round(last[2], 4), latest_band=last[3], latest_rank=last[4], history=history)
+
+
+@app.get("/drive/{serial}/explain", response_model=predict.ExplainResponse)
+def explain_drive(
+    request: Request,
+    serial: str = Path(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$"),
+    cur=Depends(get_cursor),
+):
+    """The features that moved this drive's latest score the most."""
+    model = getattr(request.app.state, "model", None)
+    if model is None:
+        raise HTTPException(status_code=503, detail="The model is not loaded; see the API start-up log.")
+    found = db.latest_features(cur, serial, predict.FEATURES)
+    if found is None:
+        raise HTTPException(status_code=404, detail=f"Drive {serial} has no stored features.")
+    day, values = found
+    score, band, top = predict.score_one(model, values)
+    return predict.ExplainResponse(serial_number=serial, date=str(day), model_version=model.version,
+                                   risk_score=round(score, 4), risk_band=band, top_features=top)

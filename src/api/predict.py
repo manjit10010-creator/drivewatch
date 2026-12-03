@@ -118,6 +118,18 @@ class PredictResponse(BaseModel):
     top_features: list[Contribution]
 
 
+class ExplainResponse(BaseModel):
+    """Why a stored drive got its score: its latest stored features scored by the production model."""
+    model_config = ConfigDict(protected_namespaces=())
+
+    serial_number: str
+    date: str
+    model_version: int
+    risk_score: float
+    risk_band: RiskBand
+    top_features: list[Contribution]
+
+
 @dataclass
 class LoadedModel:
     booster: object
