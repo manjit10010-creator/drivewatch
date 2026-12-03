@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { getJson } from '../api'
 import RiskBadge from './RiskBadge'
 import DateInput from './DateInput'
@@ -22,10 +22,29 @@ function Card({ label, value }) {
 }
 
 export default function FleetBoard() {
-  const [model, setModel] = useState('')
-  const [date, setDate] = useState('')
-  const [top, setTop] = useState(50)
-  const [search, setSearch] = useState('')
+  // The filters live in the address (?model=...&date=...), so Back restores them.
+  const [params, setParams] = useSearchParams()
+  const model = params.get('model') || ''
+  const date = params.get('date') || ''
+  const topParam = Number(params.get('top'))
+  const top = TOP_OPTIONS.includes(topParam) ? topParam : 50
+  const search = params.get('q') || ''
+
+  // replace: true means changing a filter does not add a Back-button step.
+  const setParam = (key, value) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (value) next.set(key, value)
+        else next.delete(key)
+        return next
+      },
+      { replace: true },
+    )
+  const setModel = (v) => setParam('model', v)
+  const setDate = (v) => setParam('date', v)
+  const setTop = (v) => setParam('top', String(v))
+  const setSearch = (v) => setParam('q', v)
   const [models, setModels] = useState([])
   const [state, setState] = useState({ loading: true, data: null, error: null })
 
@@ -155,6 +174,7 @@ export default function FleetBoard() {
                   <Link
                     className="text-sky-400 hover:underline"
                     to={'/drive/' + encodeURIComponent(d.serial_number)}
+                    state={{ from: params.toString() }}
                   >
                     {d.serial_number}
                   </Link>

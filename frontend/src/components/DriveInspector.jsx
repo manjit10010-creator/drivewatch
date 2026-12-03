@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import {
   CartesianGrid,
   Line,
@@ -19,11 +19,42 @@ const SCORE_LINES = [
   { y: 0.0473, label: 'medium', color: '#fbbf24' },
 ]
 
+const SOURCE_NOTE =
+  'Measured by the drive itself, recorded once a day by Backblaze, shown here unchanged.'
+const ABOVE_ZERO =
+  'Above 0 is a reason to investigate (Backblaze rule of thumb), not proof of failure. A rising trend is more worrying than one value.'
+
+// watch(value) decides whether the latest value is highlighted.
 const SMART_CHARTS = [
-  { key: 'smart_197_raw', title: 'Pending sectors (SMART 197)' },
-  { key: 'smart_187_raw', title: 'Uncorrectable errors (SMART 187)' },
-  { key: 'smart_5_raw', title: 'Reallocated sectors (SMART 5)' },
-  { key: 'temp_c', title: 'Temperature (C)' },
+  {
+    key: 'smart_197_raw',
+    title: 'Pending sectors (SMART 197)',
+    meaning: 'Unstable sectors waiting to be retested or replaced. This number can fall again.',
+    limit: ABOVE_ZERO,
+    watch: (v) => v > 0,
+  },
+  {
+    key: 'smart_187_raw',
+    title: 'Uncorrectable errors (SMART 187)',
+    meaning: 'Read errors that the drive could not repair with error correction.',
+    limit: ABOVE_ZERO,
+    watch: (v) => v > 0,
+  },
+  {
+    key: 'smart_5_raw',
+    title: 'Reallocated sectors (SMART 5)',
+    meaning: 'Bad areas of the disk that were replaced with spare ones.',
+    limit: ABOVE_ZERO,
+    watch: (v) => v > 0,
+  },
+  {
+    key: 'temp_c',
+    title: 'Temperature (C)',
+    meaning: 'The temperature reported by the drive.',
+    limit:
+      'Guide only: about 5 to 55 C. Makers rate surrounding air or case temperature, and the limit differs by model.',
+    watch: (v) => v < 5 || v > 55,
+  },
 ]
 
 const dayMonth = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7)
@@ -37,10 +68,39 @@ function Card({ label, children }) {
   )
 }
 
-function Chart({ title, data, dataKey, domain, lines = [] }) {
+function Chart({ title, data, dataKey, domain, lines = [], info }) {
+  const [open, setOpen] = useState(false)
+  const latest = data.length ? data[data.length - 1][dataKey] : null
+  const flagged = info && latest != null && info.watch(latest)
   return (
     <div className="rounded-lg border border-slate-800 bg-slate-900 p-4">
-      <h3 className="mb-3 text-sm font-medium text-slate-300">{title}</h3>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h3 className="text-sm font-medium text-slate-300">{title}</h3>
+        {info && (
+          <button
+            type="button"
+            aria-label={'About ' + title}
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+            className="h-6 w-6 shrink-0 rounded-full border border-slate-600 text-xs text-slate-300 hover:bg-slate-800"
+          >
+            i
+          </button>
+        )}
+      </div>
+      {info && (
+        <p className={'mb-3 text-xs ' + (flagged ? 'text-amber-300' : 'text-slate-400')}>
+          Latest: {latest ?? 'no reading'}
+          {flagged ? ' - worth a look' : ''}
+        </p>
+      )}
+      {info && open && (
+        <div className="mb-3 space-y-1 rounded-md bg-slate-800 p-3 text-xs text-slate-300">
+          <p>{info.meaning}</p>
+          <p>{info.limit}</p>
+          <p className="text-slate-400">{SOURCE_NOTE}</p>
+        </div>
+      )}
       <ResponsiveContainer width="100%" height={220}>
         <LineChart data={data} margin={{ top: 5, right: 10, bottom: 0, left: 0 }}>
           <CartesianGrid stroke="#1e293b" vertical={false} />
@@ -75,6 +135,8 @@ function Chart({ title, data, dataKey, domain, lines = [] }) {
 
 export default function DriveInspector() {
   const { serial } = useParams()
+  const from = useLocation().state?.from
+  const backTo = from ? '/?' + from : '/'
   const [state, setState] = useState({ serial: null, data: null, error: null })
 
   useEffect(() => {
@@ -96,7 +158,7 @@ export default function DriveInspector() {
 
   return (
     <section>
-      <Link to="/" className="text-sm text-sky-400 hover:underline">
+      <Link to={backTo} className="text-sm text-sky-400 hover:underline">
         Back to fleet board
       </Link>
       <h2 className="mt-3 mb-5 font-mono text-lg font-medium">{serial}</h2>
@@ -135,7 +197,7 @@ export default function DriveInspector() {
 
           <div className="grid gap-4 md:grid-cols-2">
             {SMART_CHARTS.map((c) => (
-              <Chart key={c.key} title={c.title} data={data.history} dataKey={c.key} />
+              <Chart key={c.key} title={c.title} data={data.history} dataKey={c.key} info={c} />
             ))}
           </div>
 
