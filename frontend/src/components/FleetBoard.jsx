@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { getJson } from '../api'
 import RiskBadge from './RiskBadge'
 import DateInput from './DateInput'
@@ -150,7 +151,14 @@ export default function FleetBoard() {
             {rows.map((d) => (
               <tr key={d.serial_number} className="hover:bg-slate-900/60">
                 <td className="px-4 py-2.5 tabular-nums text-slate-400">{d.rank}</td>
-                <td className="px-4 py-2.5 font-mono">{d.serial_number}</td>
+                <td className="px-4 py-2.5 font-mono">
+                  <Link
+                    className="text-sky-400 hover:underline"
+                    to={'/drive/' + encodeURIComponent(d.serial_number)}
+                  >
+                    {d.serial_number}
+                  </Link>
+                </td>
                 <td className="px-4 py-2.5 text-slate-300">{d.model}</td>
                 <td className="px-4 py-2.5">
                   <div className="flex items-center gap-3">
