@@ -36,3 +36,13 @@ services:
     volumes:
       - .:/workspace
     restart: unless-stopped        # on a fresh clone both services may create mlflow.db at the same moment; a retry settles it
+
+  web:                             # the React app, built once and served by nginx: http://localhost:8080
+    build:
+      context: frontend
+    image: drivewatch-web:latest
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+    restart: unless-stopped

@@ -23,6 +23,12 @@ Write-Host "--- GET /docs  (expect HTTP 200)"
 curl.exe -s -o NUL -w "HTTP %{http_code}\n" http://localhost:8000/docs
 Write-Host "--- MLflow UI  (expect HTTP 200)"
 curl.exe -s -o NUL -w "HTTP %{http_code}\n" http://localhost:5000/
+Write-Host "--- app page on port 8080  (expect HTTP 200)"
+curl.exe -s -o NUL -w "HTTP %{http_code}\n" http://localhost:8080/
+Write-Host "--- a drive page address  (expect HTTP 200)"
+curl.exe -s -o NUL -w "HTTP %{http_code}\n" http://localhost:8080/drive/ABC123
+Write-Host "--- API through the app  (expect HTTP 503, same as /health above)"
+curl.exe -s -w "\nHTTP %{http_code}\n" http://localhost:8080/api/health
 Write-Host "--- containers"
 docker compose ps
 docker compose down
