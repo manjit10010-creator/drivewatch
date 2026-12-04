@@ -168,4 +168,5 @@ def explain_drive(
     day, values = found
     score, band, top = predict.score_one(model, values)
     return predict.ExplainResponse(serial_number=serial, date=str(day), model_version=model.version,
-                                   risk_score=round(score, 4), risk_band=band, top_features=top)
+                                   risk_score=round(score, 4), risk_band=band, top_features=top,
+                                   features=values)

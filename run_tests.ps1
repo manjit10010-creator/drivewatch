@@ -5,7 +5,7 @@
 docker rm -f dwtest *> $null
 docker run -d --rm --name dwtest -v "${PWD}:/workspace" drivewatch-api:slim sleep 600 | Out-Null
 docker exec dwtest pip install -q pytest httpx 2>&1 | Select-String -NotMatch "WARNING|notice"
-docker exec dwtest python -m pytest -q -p no:cacheprovider tests/test_predict.py tests/test_feedback.py tests/test_fleet.py tests/test_fresh_clone.py tests/test_explain.py
+docker exec dwtest python -m pytest -q -p no:cacheprovider tests/test_predict.py tests/test_feedback.py tests/test_fleet.py tests/test_fresh_clone.py tests/test_explain.py tests/test_whatif.py
 $code = $LASTEXITCODE
 docker rm -f dwtest | Out-Null
 exit $code

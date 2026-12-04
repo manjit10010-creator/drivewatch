@@ -13,6 +13,7 @@ import {
 import { getJson } from '../api'
 import RiskBadge from './RiskBadge'
 import WhyThisScore from './WhyThisScore'
+import WhatIf from './WhatIf'
 
 // Same thresholds as reports/risk_bands.json. Update here if the bands change.
 const SCORE_LINES = [
@@ -187,6 +188,8 @@ export default function DriveInspector() {
           </div>
 
           <WhyThisScore key={serial} serial={serial} />
+
+          <WhatIf key={'whatif-' + serial} serial={serial} />
 
           <div className="mb-4">
             <Chart

@@ -128,6 +128,7 @@ class ExplainResponse(BaseModel):
     risk_score: float
     risk_band: RiskBand
     top_features: list[Contribution]
+    features: dict[str, Optional[float]]  # all stored values: the starting point of the what-if panel
 
 
 @dataclass
@@ -201,5 +202,17 @@ def predict_drive(body: PredictRequest, request: Request):
         "risk_band": band,
         "ms": round((time.perf_counter() - t0) * 1000, 1),
     }))
+    return PredictResponse(serial_number=body.serial_number, model_version=model.version,
+                           risk_score=round(score, 4), risk_band=band, top_features=top)
+
+
+@router.post("/whatif", response_model=PredictResponse)
+def whatif_drive(body: PredictRequest, request: Request):
+    """Score made-up values for the what-if panel. Same rules as /predict, but nothing goes to the prediction log,
+    which is meant to describe real drives (drift checks)."""
+    model = getattr(request.app.state, "model", None)
+    if model is None:
+        raise HTTPException(status_code=503, detail="The model is not loaded; see the API start-up log.")
+    score, band, top = score_one(model, body.model_dump(exclude={"serial_number"}))
     return PredictResponse(serial_number=body.serial_number, model_version=model.version,
                            risk_score=round(score, 4), risk_band=band, top_features=top)
