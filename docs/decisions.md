@@ -181,3 +181,12 @@ The weekly precision at top K (0.54 at K = 20) is about twice the distinct-drive
 - **Decision:** `mlflow` has a healthcheck on `/health`, and `api` starts only when it is healthy.
 - **Checked:** `mlflow` became healthy on two fresh clones; the full `check_compose.ps1` passed on the second, after the script was changed to wait for the API.
 - **Trade-offs:** startup takes about 30 seconds longer, and `api` does not start if `mlflow` never becomes healthy. A `mlflow.db` that is already half-built is not repaired by this change.
+
+## Phase 6: what-if panel (2026-12-04)
+
+- **Decision:** the drive page has a panel that starts from the drive's stored features, lets any of the 25 be changed and scores them with the production model.
+- **Separate `POST /whatif` endpoint:** same validation and scoring as `/predict`, but nothing goes to the prediction log. That log is meant for drift checks, so it should describe real drives only.
+- **`/drive/{serial}/explain` now returns all stored features,** so the panel has a starting point without another endpoint.
+- **Limit:** each value is edited on its own. Changing a current counter does not change its 7-day, 30-day or day-count features, so the panel can score combinations that no real drive would show. It shows how the model responds, not what would happen to the drive.
+- **Observed on `ZHZ42XAP`:** with 4 values changed (the SMART 197 group set to 0) the score went from 0.9904 to 0.9777, still `high`.
+- **Checked:** 121 API tests passed; the panel was tried by hand in the browser. The frontend has no automated tests.
