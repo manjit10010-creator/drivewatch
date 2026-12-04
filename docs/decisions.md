@@ -202,3 +202,15 @@ The weekly precision at top K (0.54 at K = 20) is about twice the distinct-drive
 - Limits: the file time shows when the warehouse last changed, not that a whole pipeline run succeeded.
   The checks do not detect drift.
 - Tests: `tests/test_status.py` (8 tests); 129 passed on 2026-12-04.
+
+## Phase 6: time machine
+
+- Past scores cover 2026-01-01 to 2026-03-31, in separate tables `features_history` and
+  `fleet_scores_history` (built by `build_history.ps1`), so the June tables are not overwritten.
+- Why these dates: training used 2025 up to November, so those scores would flatter the model. May 2026 is
+  the untouched test month. January to March was used to choose the model, so it is slightly optimistic.
+- A drive counts as failed if its first failure is 0 to 30 days after the chosen day, the same rule as the
+  label. Checked: 9,668 such drive-days, equal to the validation label count.
+- Features match `features_daily` on all 8,556,532 drive-days (0 mismatches).
+- Limits: dev sample of three drive models; the 37 reappearing drives are left out; one day is a small
+  sample, so the page is not a measure of overall precision.
