@@ -4,6 +4,7 @@ import { getJson } from './api'
 import FleetBoard from './components/FleetBoard'
 import DriveInspector from './components/DriveInspector'
 import AlertTriage from './components/AlertTriage'
+import PipelineStatus from './components/PipelineStatus'
 
 function ApiStatus() {
   const [up, setUp] = useState(null)
@@ -40,6 +41,9 @@ export default function App() {
           <Link className="hover:text-white" to="/alerts">
             Alerts
           </Link>
+          <Link className="hover:text-white" to="/status">
+            Pipeline status
+          </Link>
         </nav>
         <ApiStatus />
       </header>
@@ -57,6 +61,15 @@ export default function App() {
           />
           <Route path="/drive/:serial" element={<DriveInspector />} />
           <Route path="/alerts" element={<AlertTriage />} />
+          <Route
+            path="/status"
+            element={
+              <>
+                <h2 className="mb-5 text-lg font-medium">Pipeline status</h2>
+                <PipelineStatus />
+              </>
+            }
+          />
         </Routes>
       </main>
     </div>

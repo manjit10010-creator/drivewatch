@@ -20,7 +20,8 @@ from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.responses import JSONResponse
 
 from src.api import db, feedback, predict
-from src.api.schemas import DriveDay, DriveResponse, FleetDrive, FleetRiskResponse, HealthResponse
+from src.api.schemas import (BandCounts, DriveDay, DriveResponse, FleetDrive, FleetRiskResponse, HealthResponse,
+                             PipelineStatusResponse)
 
 log = logging.getLogger("drivewatch.api")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -116,6 +117,24 @@ def health(cur=Depends(get_cursor)):
     if info is None:
         raise HTTPException(status_code=503, detail="fleet_scores is empty; run src/models/score_fleet.py first.")
     return HealthResponse(status="ok", **info)
+
+
+@app.get("/pipeline/status", response_model=PipelineStatusResponse)
+def pipeline_status(request: Request, cur=Depends(get_cursor)):
+    """How fresh the scores are, which model made them and how many drives are in each risk band."""
+    info = db.pipeline_status(cur)
+    if info is None:
+        raise HTTPException(status_code=503, detail="fleet_scores is empty; run src/models/score_fleet.py first.")
+    model = getattr(request.app.state, "model", None)
+    loaded = None if model is None else int(model.version)
+    features_date = info["features_date"]
+    return PipelineStatusResponse(
+        **{**info, "bands": BandCounts(**info["bands"])},
+        loaded_model_version=loaded,
+        model_matches=None if loaded is None else loaded == info["score_model_version"],
+        scores_behind_features=features_date is not None and features_date > info["data_date"],
+        warehouse_updated=db.warehouse_modified(),
+    )
 
 
 @app.get("/fleet/risk", response_model=FleetRiskResponse)

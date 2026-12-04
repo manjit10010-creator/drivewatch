@@ -57,3 +57,26 @@ class DriveResponse(BaseModel):
     latest_band: RiskBand
     latest_rank: int
     history: list[DriveDay]
+
+
+class BandCounts(BaseModel):
+    low: int
+    medium: int
+    high: int
+
+
+class PipelineStatusResponse(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())  # as in HealthResponse
+
+    data_date: dt.date  # latest scored day
+    first_date: dt.date
+    scored_days: int
+    score_rows: int
+    drives_scored: int  # on data_date
+    bands: BandCounts  # on data_date
+    score_model_version: int  # the model that made the scores of data_date
+    loaded_model_version: Optional[int]  # the model the API holds now; None if it failed to load
+    model_matches: Optional[bool]
+    features_date: Optional[dt.date]  # latest day in features_scoring
+    scores_behind_features: bool
+    warehouse_updated: Optional[dt.datetime]  # when the warehouse file last changed (UTC)

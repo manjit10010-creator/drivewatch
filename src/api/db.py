@@ -6,6 +6,7 @@ Rules this file follows:
     text, so a request cannot change what the query does.
 Each function takes a DuckDB cursor and returns plain Python values, which keeps them easy to test.
 """
+import datetime as dt
 import os
 
 import duckdb
@@ -64,3 +65,30 @@ def latest_features(cur, serial, names):
     if row is None:
         return None
     return row[0], dict(zip(names, row[1:]))
+
+
+def pipeline_status(cur):
+    """What fleet_scores holds and how fresh it is, or None when the table is empty."""
+    first, last, days, rows = cur.execute(
+        "SELECT MIN(date), MAX(date), COUNT(DISTINCT date), COUNT(*) FROM fleet_scores").fetchone()
+    if last is None:
+        return None
+    version = cur.execute("SELECT MAX(model_version) FROM fleet_scores WHERE date = ?", [last]).fetchone()[0]
+    bands = {"low": 0, "medium": 0, "high": 0}
+    counted = cur.execute(
+        "SELECT risk_band, COUNT(*) FROM fleet_scores WHERE date = ? GROUP BY risk_band", [last]).fetchall()
+    for band, n in counted:
+        bands[band] = n
+    features_date = cur.execute("SELECT MAX(date) FROM features_scoring").fetchone()[0]
+    return {"data_date": last, "first_date": first, "scored_days": days, "score_rows": rows,
+            "drives_scored": sum(bands.values()), "bands": bands, "score_model_version": version,
+            "features_date": features_date}
+
+
+def warehouse_modified(path=None):
+    """When the warehouse file last changed (UTC), or None if it cannot be read."""
+    try:
+        stamp = os.path.getmtime(path or DB_PATH)
+    except OSError:
+        return None
+    return dt.datetime.fromtimestamp(stamp, tz=dt.timezone.utc)
