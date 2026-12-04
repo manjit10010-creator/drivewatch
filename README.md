@@ -226,6 +226,6 @@ Runs the API tests inside the slim image against fakes and in-memory databases, 
 - [x] Phase 5: FastAPI service, tests, Docker Compose
 - [ ] Phase 6 (in progress)
   - [x] React app: fleet board, drive inspector, "Why this score", what-if panel, alert triage, pipeline status, Compose service
-  - [ ] Pipeline status, time machine
+  - [ ] Time machine
   - [ ] Daily pipeline, drift checks and retrain rule
 - [ ] Widen to all drive models, then run the test month once and publish the model card
