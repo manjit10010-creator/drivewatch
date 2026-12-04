@@ -92,3 +92,36 @@ def warehouse_modified(path=None):
     except OSError:
         return None
     return dt.datetime.fromtimestamp(stamp, tz=dt.timezone.utc)
+
+
+HORIZON_DAYS = 30  # the model's label: first failure 0 to 30 days after the scoring date
+
+# fleet_scores_history joined to the failures that happened inside the horizon.
+_OUTCOMES = (
+    "FROM fleet_scores_history s LEFT JOIN "
+    "(SELECT serial_number, MIN(failure_date) AS failure_date FROM fact_failures GROUP BY serial_number) f "
+    "ON f.serial_number = s.serial_number "
+    f"AND f.failure_date BETWEEN s.date AND s.date + {HORIZON_DAYS} "
+)
+
+
+def history_range(cur):
+    """(first date, last date) in fleet_scores_history, or None if the history has not been built."""
+    found = cur.execute(
+        "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'fleet_scores_history'").fetchone()[0]
+    if not found:
+        return None
+    first, last = cur.execute("SELECT MIN(date), MAX(date) FROM fleet_scores_history").fetchone()
+    return None if first is None else (first, last)
+
+
+def time_machine(cur, day, top):
+    """The list as it stood on `day`, plus what happened to those drives afterwards."""
+    scored, failures, caught = cur.execute(
+        "SELECT COUNT(*), COUNT(f.failure_date), "
+        "       COUNT(f.failure_date) FILTER (WHERE s.rank_in_day <= ?) "
+        + _OUTCOMES + "WHERE s.date = ?", [top, day]).fetchone()
+    rows = cur.execute(
+        "SELECT s.rank_in_day, s.serial_number, s.model, s.risk_score, s.risk_band, f.failure_date "
+        + _OUTCOMES + "WHERE s.date = ? AND s.rank_in_day <= ? ORDER BY s.rank_in_day", [day, top]).fetchall()
+    return scored, failures, caught, rows

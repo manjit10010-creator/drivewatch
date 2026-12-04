@@ -5,6 +5,7 @@ import FleetBoard from './components/FleetBoard'
 import DriveInspector from './components/DriveInspector'
 import AlertTriage from './components/AlertTriage'
 import PipelineStatus from './components/PipelineStatus'
+import TimeMachine from './components/TimeMachine'
 
 function ApiStatus() {
   const [up, setUp] = useState(null)
@@ -44,6 +45,9 @@ export default function App() {
           <Link className="hover:text-white" to="/status">
             Pipeline status
           </Link>
+          <Link className="hover:text-white" to="/time-machine">
+            Time machine
+          </Link>
         </nav>
         <ApiStatus />
       </header>
@@ -67,6 +71,15 @@ export default function App() {
               <>
                 <h2 className="mb-5 text-lg font-medium">Pipeline status</h2>
                 <PipelineStatus />
+              </>
+            }
+          />
+          <Route
+            path="/time-machine"
+            element={
+              <>
+                <h2 className="mb-5 text-lg font-medium">Time machine</h2>
+                <TimeMachine />
               </>
             }
           />

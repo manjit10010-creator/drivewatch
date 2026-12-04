@@ -21,7 +21,7 @@ from fastapi.responses import JSONResponse
 
 from src.api import db, feedback, predict
 from src.api.schemas import (BandCounts, DriveDay, DriveResponse, FleetDrive, FleetRiskResponse, HealthResponse,
-                             PipelineStatusResponse)
+                             PipelineStatusResponse, TimeMachineDrive, TimeMachineResponse)
 
 log = logging.getLogger("drivewatch.api")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -135,6 +135,32 @@ def pipeline_status(request: Request, cur=Depends(get_cursor)):
         scores_behind_features=features_date is not None and features_date > info["data_date"],
         warehouse_updated=db.warehouse_modified(),
     )
+
+
+@app.get("/timemachine", response_model=TimeMachineResponse)
+def time_machine(
+    day: Optional[dt.date] = Query(None, alias="date", description="Past scoring date, default is the latest"),
+    top: int = Query(20, ge=1, le=200, description="How many drives to list"),
+    cur=Depends(get_cursor),
+):
+    """The riskiest drives on a past date and whether they failed in the following 30 days."""
+    found = db.history_range(cur)
+    if found is None:
+        raise HTTPException(status_code=503, detail="No score history; run build_history.ps1 first.")
+    first, last = found
+    the_day = last if day is None else day
+    if not (first <= the_day <= last):
+        raise HTTPException(status_code=404, detail=f"No history for {the_day}; available {first} to {last}.")
+    scored, failures, caught, rows = db.time_machine(cur, the_day, top)
+    drives = [
+        TimeMachineDrive(rank=r[0], serial_number=r[1], model=r[2], risk_score=round(r[3], 4), risk_band=r[4],
+                         failed_on=r[5], days_to_failure=None if r[5] is None else (r[5] - the_day).days)
+        for r in rows
+    ]
+    chance = round(len(drives) * failures / scored, 2) if scored else 0.0
+    return TimeMachineResponse(date=the_day, first_date=first, last_date=last, horizon_days=db.HORIZON_DAYS,
+                               top=top, drives_scored=scored, failures_in_window=failures, caught=caught,
+                               expected_by_chance=chance, drives=drives)
 
 
 @app.get("/fleet/risk", response_model=FleetRiskResponse)

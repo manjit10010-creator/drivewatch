@@ -80,3 +80,26 @@ class PipelineStatusResponse(BaseModel):
     features_date: Optional[dt.date]  # latest day in features_scoring
     scores_behind_features: bool
     warehouse_updated: Optional[dt.datetime]  # when the warehouse file last changed (UTC)
+
+
+class TimeMachineDrive(BaseModel):
+    rank: int
+    serial_number: str
+    model: str
+    risk_score: float
+    risk_band: RiskBand
+    failed_on: Optional[dt.date]  # only a failure inside the horizon counts
+    days_to_failure: Optional[int]
+
+
+class TimeMachineResponse(BaseModel):
+    date: dt.date
+    first_date: dt.date
+    last_date: dt.date
+    horizon_days: int
+    top: int
+    drives_scored: int
+    failures_in_window: int  # scored drives that failed within the horizon
+    caught: int  # how many of those are in the list
+    expected_by_chance: float  # failures a random list of the same size would hold
+    drives: list[TimeMachineDrive]
