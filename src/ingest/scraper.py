@@ -51,7 +51,9 @@ def merge_with_existing(new: list[dict], path: Path) -> list[dict]:
     if not path.exists():
         return new
     old = {e["url"]: e for e in json.loads(path.read_text())}
-    return [old.get(e["url"], e) for e in new]
+    merged = [old.pop(e["url"], e) for e in new]
+    # keep entries the page does not link (added with add_url.py)
+    return merged + list(old.values())
 
 
 def fetch_sizes(entries: list[dict], session: requests.Session, delay: float = 1.0) -> None:
