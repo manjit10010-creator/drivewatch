@@ -190,3 +190,15 @@ The weekly precision at top K (0.54 at K = 20) is about twice the distinct-drive
 - **Limit:** each value is edited on its own. Changing a current counter does not change its 7-day, 30-day or day-count features, so the panel can score combinations that no real drive would show. It shows how the model responds, not what would happen to the drive.
 - **Observed on `ZHZ42XAP`:** with 4 values changed (the SMART 197 group set to 0) the score went from 0.9904 to 0.9777, still `high`.
 - **Checked:** 121 API tests passed; the panel was tried by hand in the browser. The frontend has no automated tests.
+
+## Phase 6: pipeline status view
+
+- `GET /pipeline/status` is read-only. DuckDB counts the risk bands (`GROUP BY`), so the browser does not
+  receive every drive (`/fleet/risk` stops at 1000 drives).
+- The page `/status` shows the latest scored day, the model version behind its scores, when the warehouse
+  file last changed and the number of drives per band.
+- Two checks: scores are not older than the newest rows in `features_scoring`, and the loaded model is the
+  one that made the scores.
+- Limits: the file time shows when the warehouse last changed, not that a whole pipeline run succeeded.
+  The checks do not detect drift.
+- Tests: `tests/test_status.py` (8 tests); 129 passed on 2026-12-04.

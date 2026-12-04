@@ -2,7 +2,7 @@
 
 DriveWatch scores every hard drive in a fleet each day for its chance of failing within 30 days, using Backblaze's public Drive Stats data. It is built end to end: scrape and download, process with Spark, store in a DuckDB warehouse, train and select a model, serve it with FastAPI, and explore it in a React web app. A daily pipeline to run it all is planned.
 
-**Status:** Phases 1 to 5 are done on a development sample of three drive models. Phase 6 is in progress: the fleet board, drive inspector, "Why this score" panel, what-if panel and alert triage work; pipeline status, time machine, daily pipeline and drift monitoring are not built yet. The final test-month evaluation has not been run: all results below are validation results.
+**Status:** Phases 1 to 5 are done on a development sample of three drive models. Phase 6 is in progress: the fleet board, drive inspector, "Why this score" panel, what-if panel, alert triage and pipeline status work; time machine, daily pipeline and drift monitoring are not built yet. The final test-month evaluation has not been run: all results below are validation results.
 
 ## Problem framing
 
@@ -83,6 +83,7 @@ On a fresh clone there is no data and no registered model, so the API starts but
 | `GET /drive/{serial}/explain` | Latest score of one drive, its top 5 contributing features and its 25 stored features |
 | `POST /predict` | Score one drive-day from its 25 ready-made features (at least 20 must be filled in) |
 | `POST /whatif` | Same scoring as `/predict` for made-up values; not written to the prediction log |
+| `GET /pipeline/status` | Latest scored day, model version, drives per risk band and two freshness checks |
 | `POST /feedback`, `GET /feedback` | Ops marks an alert true or false positive; list the answers |
 
 Every response carries an `X-Process-Time-ms` header. `POST /predict` takes about 8 ms. Each prediction writes one JSON log line to the logger `drivewatch.predictions`.
@@ -95,6 +96,7 @@ React (Vite, JavaScript, Tailwind, React Router, Recharts) in `frontend/`. The b
 |---|---|
 | Fleet board | Drives ranked by risk, with filters kept in the address |
 | Drive inspector | Score history, SMART charts, "Why this score" and a what-if panel |
+| Pipeline status | How fresh the scores are, which model made them and drives per risk band |
 | Alerts | High-risk drives to mark as a real problem or a false alarm |
 
 For frontend development (needs Node), with the API running on port 8000:
@@ -202,7 +204,7 @@ frontend/        React app, nginx config, Dockerfile
 pipelines/       daily DAG (not built yet)
 docker/          spark, ml, api, mlflow images
 reports/         selected features, risk bands
-tests/           121 API tests plus ingest tests
+tests/           129 API tests plus ingest tests
 docs/            model_card.md, decisions.md
 data/            git-ignored: bronze/ silver/ gold/ feedback.db
 ```
@@ -223,7 +225,7 @@ Runs the API tests inside the slim image against fakes and in-memory databases, 
 - [x] Phase 4: modeling and model selection (validation)
 - [x] Phase 5: FastAPI service, tests, Docker Compose
 - [ ] Phase 6 (in progress)
-  - [x] React app: fleet board, drive inspector, "Why this score", what-if panel, alert triage, Compose service
+  - [x] React app: fleet board, drive inspector, "Why this score", what-if panel, alert triage, pipeline status, Compose service
   - [ ] Pipeline status, time machine
   - [ ] Daily pipeline, drift checks and retrain rule
 - [ ] Widen to all drive models, then run the test month once and publish the model card
