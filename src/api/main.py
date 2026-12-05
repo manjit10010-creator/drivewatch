@@ -173,7 +173,9 @@ def fleet_risk(
     """The riskiest drives on one day, riskiest first. `rank` is the rank across the whole fleet."""
     the_day = resolve_day(cur, day)
     rows = db.fleet_risk(cur, the_day, top, model)
-    drives = [FleetDrive(rank=r[0], serial_number=r[1], model=r[2], risk_score=round(r[3], 4), risk_band=r[4])
+    silent = db.silent_drives(cur, the_day)
+    drives = [FleetDrive(rank=r[0], serial_number=r[1], model=r[2], risk_score=round(r[3], 4), risk_band=r[4],
+                         readings_missing=r[1] in silent)
               for r in rows]
     return FleetRiskResponse(date=the_day, model_filter=model, count=len(drives), drives=drives)
 
@@ -194,7 +196,8 @@ def drive(
     ]
     last = rows[-1]
     return DriveResponse(serial_number=serial, model=last[1], latest_date=last[0],
-                         latest_score=round(last[2], 4), latest_band=last[3], latest_rank=last[4], history=history)
+                         latest_score=round(last[2], 4), latest_band=last[3], latest_rank=last[4], history=history,
+                         readings_missing=serial in db.silent_drives(cur, last[0]))
 
 
 @app.get("/drive/{serial}/explain", response_model=predict.ExplainResponse)

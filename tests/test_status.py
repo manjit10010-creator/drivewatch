@@ -27,7 +27,7 @@ def test_matching_model_and_no_features(client):
 
 def test_flags_scores_older_than_the_features(fleet_client, warehouse):
     assert fleet_client.get("/pipeline/status").json()["scores_behind_features"] is False
-    warehouse.execute("INSERT INTO features_scoring VALUES ('2026-07-01', 'ST_A', 1, 1, 1, 1, 30.0)")
+    warehouse.execute("INSERT INTO features_scoring VALUES ('2026-07-01', 'ST_A', 1, 1, 1, 1, 30.0, 900)")
     body = fleet_client.get("/pipeline/status").json()
     assert body["features_date"] == "2026-07-01"
     assert body["scores_behind_features"] is True

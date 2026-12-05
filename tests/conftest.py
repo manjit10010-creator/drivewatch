@@ -73,7 +73,7 @@ def feedback_path(tmp_path):
 FLEET_SCORES_DDL = ("CREATE TABLE fleet_scores (date DATE, serial_number VARCHAR, model VARCHAR, "
                     "model_version INTEGER, risk_score DOUBLE, risk_band VARCHAR, rank_in_day INTEGER)")
 FEATURES_SCORING_DDL = ("CREATE TABLE features_scoring (date DATE, serial_number VARCHAR, smart_5_raw DOUBLE, "
-                        "smart_187_raw DOUBLE, smart_188_raw DOUBLE, smart_197_raw DOUBLE, temp_c DOUBLE)")
+                        "smart_187_raw DOUBLE, smart_188_raw DOUBLE, smart_197_raw DOUBLE, temp_c DOUBLE, smart_9_raw DOUBLE)")
 
 
 def _empty_warehouse():
@@ -109,9 +109,9 @@ def _fleet_warehouse():
                 "('2026-06-30', 'TOSH_A', 'TOSHIBA MG07ACA14TA', 2, 0.30,        'medium', 3), "
                 "('2026-06-30', 'ST_B',   'ST12000NM0008',       2, 0.012345678, 'low',    4)")
     con.execute("INSERT INTO features_scoring VALUES "
-                "('2026-06-29', 'ST_A',   100, 5,    0,    20,   31.0), "
-                "('2026-06-30', 'ST_A',   200, 6,    0,    40,   32.0), "
-                "('2026-06-29', 'TOSH_A', 3,   NULL, NULL, 7,    29.5)")
+                "('2026-06-29', 'ST_A',   100, 5,    0,    20,   31.0, 900), "
+                "('2026-06-30', 'ST_A',   200, 6,    0,    40,   32.0, 900), "
+                "('2026-06-29', 'TOSH_A', 3,   NULL, NULL, 7,    29.5, 900)")
     return con
 
 

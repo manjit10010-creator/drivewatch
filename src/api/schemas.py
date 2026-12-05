@@ -28,6 +28,7 @@ class FleetDrive(BaseModel):
     model: str
     risk_score: float
     risk_band: RiskBand
+    readings_missing: bool  # no readings from the drive on the scoring date
 
 
 class FleetRiskResponse(BaseModel):
@@ -56,6 +57,7 @@ class DriveResponse(BaseModel):
     latest_score: float
     latest_band: RiskBand
     latest_rank: int
+    readings_missing: bool  # on latest_date
     history: list[DriveDay]
 
 

@@ -178,6 +178,11 @@ export default function FleetBoard() {
                   >
                     {d.serial_number}
                   </Link>
+                  {d.readings_missing && (
+                    <span className="ml-2 rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 font-sans text-xs text-amber-300">
+                      readings missing
+                    </span>
+                  )}
                 </td>
                 <td className="px-4 py-2.5 text-slate-300">{d.model}</td>
                 <td className="px-4 py-2.5">

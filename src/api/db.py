@@ -43,6 +43,13 @@ def fleet_risk(cur, day, top, model=None):
     return cur.execute(sql, params).fetchall()
 
 
+def silent_drives(cur, day):
+    """Serials scored on `day` whose temperature and power-on hours are both blank (error counters are stored as 0 then)."""
+    rows = cur.execute(
+        "SELECT serial_number FROM features_scoring WHERE date = ? AND temp_c IS NULL AND smart_9_raw IS NULL", [day]).fetchall()
+    return {r[0] for r in rows}
+
+
 def drive_history(cur, serial):
     """One row per scored day for a drive, with a few SMART values from the same day, oldest first."""
     return cur.execute(

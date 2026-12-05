@@ -187,6 +187,13 @@ export default function DriveInspector() {
             </Card>
           </div>
 
+          {data.readings_missing && (
+            <div className="mb-6 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+              Readings missing: this drive reported no temperature or power-on hours on {data.latest_date}. Error
+              counters shown as 0 for that day are not real readings. Check the drive itself before relying on the score.
+            </div>
+          )}
+
           <WhyThisScore key={serial} serial={serial} />
 
           <WhatIf key={'whatif-' + serial} serial={serial} />

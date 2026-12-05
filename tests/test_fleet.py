@@ -99,7 +99,7 @@ def test_endpoint_fleet_risk_defaults_to_the_latest_day(fleet_client):
     assert serials(data["drives"]) == ["ST_A", "TOSH_B", "TOSH_A", "ST_B"]
     assert [d["rank"] for d in data["drives"]] == [1, 2, 3, 4]
     assert [d["risk_band"] for d in data["drives"]] == ["high", "high", "medium", "low"]
-    assert set(data["drives"][0]) == {"rank", "serial_number", "model", "risk_score", "risk_band"}
+    assert set(data["drives"][0]) == {"rank", "serial_number", "model", "risk_score", "risk_band", "readings_missing"}
 
 
 def test_endpoint_fleet_risk_rounds_scores_to_four_decimals(fleet_client):
@@ -200,6 +200,31 @@ def test_endpoint_unknown_drive_is_404(fleet_client):
 @pytest.mark.parametrize("serial", ["bad;serial", "bad%20serial", "x" * 65, "drop'table"])
 def test_endpoint_drive_rejects_illegal_serial_numbers(fleet_client, serial):
     assert fleet_client.get(f"/drive/{serial}").status_code == 422
+
+
+# --- readings missing -------------------------------------------------------------------------------------
+
+def blank_row(warehouse, serial):
+    warehouse.execute("INSERT INTO features_scoring VALUES ('2026-06-30', ?, 0, 0, 0, 0, NULL, NULL)", [serial])
+
+
+def test_db_silent_drives_needs_a_blank_row(warehouse):
+    blank_row(warehouse, "ST_B")
+    assert db.silent_drives(warehouse.cursor(), D30) == {"ST_B"}  # TOSH_B has no row at all: not flagged
+    assert db.silent_drives(warehouse.cursor(), D29) == set()     # TOSH_A has some values: not flagged
+
+
+def test_endpoint_fleet_risk_flags_missing_readings(fleet_client, warehouse):
+    blank_row(warehouse, "ST_B")
+    drives = fleet_client.get("/fleet/risk").json()["drives"]
+    assert {d["serial_number"]: d["readings_missing"] for d in drives} == \
+           {"ST_A": False, "TOSH_B": False, "TOSH_A": False, "ST_B": True}
+
+
+def test_endpoint_drive_flags_missing_readings(fleet_client, warehouse):
+    blank_row(warehouse, "ST_B")
+    assert fleet_client.get("/drive/ST_B").json()["readings_missing"] is True
+    assert fleet_client.get("/drive/ST_A").json()["readings_missing"] is False
 
 
 # --- when the warehouse breaks ----------------------------------------------------------------------------
