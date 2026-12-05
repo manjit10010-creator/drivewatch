@@ -26,6 +26,7 @@ sys.path[:0] = [str(SRC / "features"), str(SRC / "models")]
 
 from build_features import COUNTERS, DB_PATH, DEV_MODELS, TMP_DIR
 from build_scoring_features import WINDOWS, base_columns, feature_expressions, read_feature_names
+from retrain import check_day_drift, describe, ensure_tables, load_reference
 from score_fleet import assign_band, load_production_model, predict
 
 FEATURES_FILE = "reports/selected_features_25.txt"
@@ -150,7 +151,7 @@ def store_day(con, day):
         con.execute(f"INSERT INTO {table} BY NAME SELECT * FROM {source}")
 
 
-def run_day(con, day, booster, version, bands, names, dry_run):
+def run_day(con, day, booster, version, bands, names, dry_run, reference, usual_high):
     """Run one date. Returns False if the run must stop."""
     t0 = time.time()
     rows_in, problems = check_day(con, day)
@@ -187,12 +188,14 @@ def run_day(con, day, booster, version, bands, names, dry_run):
     con.execute("BEGIN TRANSACTION")
     try:
         store_day(con, day)
+        drift = check_day_drift(con, day, reference, usual_high)
         log_run(con, day, "ok", rows_in, scored, high, medium, version, time.time() - t0, "")
         con.execute("COMMIT")
     except Exception:
         con.execute("ROLLBACK")
         raise
     print(summary + f"  stored ({time.time() - t0:.0f}s)")
+    print(describe(drift))
     return True
 
 
@@ -215,19 +218,24 @@ def main():
     if booster.feature_name() != names:
         raise SystemExit(f"Model features differ from {FEATURES_FILE}; stopping.")
     with open(BANDS_FILE) as fh:
-        bands = json.load(fh)["thresholds"]
+        risk = json.load(fh)
+    bands = risk["thresholds"]
+    usual_high = risk["stats"]["high"]["share_flagged"]
 
     os.makedirs(TMP_DIR, exist_ok=True)
     con = duckdb.connect(DB_PATH)
     con.execute("SET memory_limit='6GB'")
     con.execute("SET threads=8")
     con.execute(f"SET temp_directory='{TMP_DIR}'")
+    reference = None
     if not args.dry_run:
         ensure_log(con)
+        ensure_tables(con)
+        reference = load_reference(con, names)
 
     day, ok = args.date, True
     while ok and day <= end:
-        ok = run_day(con, day, booster, version, bands, names, args.dry_run)
+        ok = run_day(con, day, booster, version, bands, names, args.dry_run, reference, usual_high)
         day += dt.timedelta(days=1)
     con.close()
     sys.exit(0 if ok else 1)
