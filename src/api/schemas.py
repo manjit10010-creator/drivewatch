@@ -105,3 +105,57 @@ class TimeMachineResponse(BaseModel):
     caught: int  # how many of those are in the list
     expected_by_chance: float  # failures a random list of the same size would hold
     drives: list[TimeMachineDrive]
+
+
+class PipelineRun(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())  # as in HealthResponse
+
+    run_at: dt.datetime  # UTC
+    date: dt.date  # the day that was processed
+    status: str  # "ok" or "failed"
+    rows_in: int
+    drives_scored: int
+    high: int
+    medium: int
+    model_version: int
+    seconds: float
+    message: str  # why a run failed; empty when it went well
+
+
+class PipelineRunsResponse(BaseModel):
+    count: int
+    runs: list[PipelineRun]  # newest first
+
+
+class DriftDay(BaseModel):
+    date: dt.date
+    features_over: int  # features above the PSI limit (temperature counted once, smart_9_raw ignored)
+    high_share: float
+    share_ratio: float  # high_share divided by the validation share
+    recall: Optional[float]  # None until there are 60 scored days
+    positives: int  # failing drive-days behind the recall figure
+    input_streak: int  # scored days in a row each signal has been past its limit
+    share_streak: int
+    perf_streak: int
+    recommendation: str  # empty when there is none
+
+
+class DriftFeature(BaseModel):
+    feature: str
+    psi: float
+
+
+class DriftLimits(BaseModel):
+    psi: float
+    min_features: int
+    share_high: float
+    share_low: float
+    min_recall: float
+    persist: int
+
+
+class DriftResponse(BaseModel):
+    latest: DriftDay
+    limits: DriftLimits
+    top_features: list[DriftFeature]  # on the latest date
+    series: list[DriftDay]  # oldest first

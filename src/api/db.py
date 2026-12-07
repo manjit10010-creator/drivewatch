@@ -132,3 +132,40 @@ def time_machine(cur, day, top):
         "SELECT s.rank_in_day, s.serial_number, s.model, s.risk_score, s.risk_band, f.failure_date "
         + _OUTCOMES + "WHERE s.date = ? AND s.rank_in_day <= ? ORDER BY s.rank_in_day", [day, top]).fetchall()
     return scored, failures, caught, rows
+
+
+# Limits of the retrain rule, as the status page shows them. Keep in step with src/pipeline/retrain.py
+# (tests/test_runs_drift.py compares the two).
+DRIFT_LIMITS = {"psi": 0.25, "min_features": 3, "share_high": 2.0, "share_low": 0.5, "min_recall": 0.45, "persist": 7}
+
+
+def table_exists(cur, name):
+    """True if the warehouse has a table with this name (the pipeline tables only exist after the first daily run)."""
+    return cur.execute("SELECT COUNT(*) FROM information_schema.tables WHERE table_name = ?", [name]).fetchone()[0] > 0
+
+
+def recent_runs(cur, limit):
+    """The last `limit` rows of pipeline_runs, newest first; None if the table does not exist."""
+    if not table_exists(cur, "pipeline_runs"):
+        return None
+    return cur.execute(
+        "SELECT run_at, date, status, rows_in, drives_scored, high, medium, model_version, seconds, message "
+        f"FROM pipeline_runs ORDER BY run_at DESC LIMIT {int(limit)}").fetchall()  # limit is validated by the API
+
+
+def drift_series(cur, days):
+    """The last `days` rows of drift_daily, oldest first; None if the table does not exist."""
+    if not table_exists(cur, "drift_daily"):
+        return None
+    return cur.execute(
+        "SELECT date, features_over, high_share, share_ratio, recall, positives, "
+        "       input_streak, share_streak, perf_streak, recommendation "
+        f"FROM (SELECT * FROM drift_daily ORDER BY date DESC LIMIT {int(days)}) ORDER BY date").fetchall()
+
+
+def drift_top_features(cur, day, n):
+    """The `n` features with the highest PSI on one date, highest first."""
+    if not table_exists(cur, "drift_features"):
+        return []
+    return cur.execute(
+        f"SELECT feature, psi FROM drift_features WHERE date = ? ORDER BY psi DESC LIMIT {int(n)}", [day]).fetchall()

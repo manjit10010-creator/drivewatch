@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getJson } from '../api'
+import PipelineRuns from './PipelineRuns'
+import DriftPanel from './DriftPanel'
 
 const BANDS = [
   { key: 'high', label: 'High', colour: 'text-red-400' },
@@ -108,6 +110,9 @@ export default function PipelineStatus() {
           />
         </ul>
       </section>
+
+      <PipelineRuns />
+      <DriftPanel />
 
       <p className="text-xs text-slate-500">
         Scored history: {status.scored_days} days from {dmy(status.first_date)},{' '}

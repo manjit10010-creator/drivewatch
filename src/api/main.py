@@ -21,6 +21,7 @@ from fastapi.responses import JSONResponse
 
 from src.api import db, feedback, predict
 from src.api.schemas import (BandCounts, DriveDay, DriveResponse, FleetDrive, FleetRiskResponse, HealthResponse,
+                             DriftDay, DriftFeature, DriftLimits, DriftResponse, PipelineRun, PipelineRunsResponse,
                              PipelineStatusResponse, TimeMachineDrive, TimeMachineResponse)
 
 log = logging.getLogger("drivewatch.api")
@@ -135,6 +136,34 @@ def pipeline_status(request: Request, cur=Depends(get_cursor)):
         scores_behind_features=features_date is not None and features_date > info["data_date"],
         warehouse_updated=db.warehouse_modified(),
     )
+
+
+@app.get("/pipeline/runs", response_model=PipelineRunsResponse)
+def pipeline_runs(limit: int = Query(10, ge=1, le=100, description="How many runs to list"), cur=Depends(get_cursor)):
+    """The latest daily runs from the run log, newest first."""
+    rows = db.recent_runs(cur, limit)
+    if rows is None:
+        raise HTTPException(status_code=503, detail="No run log yet; run src/pipeline/daily.py first.")
+    runs = [PipelineRun(run_at=r[0], date=r[1], status=r[2], rows_in=r[3], drives_scored=r[4], high=r[5],
+                        medium=r[6], model_version=r[7], seconds=round(r[8], 1), message=r[9] or "")
+            for r in rows]
+    return PipelineRunsResponse(count=len(runs), runs=runs)
+
+
+@app.get("/pipeline/drift", response_model=DriftResponse)
+def pipeline_drift(days: int = Query(120, ge=1, le=400, description="How many days of history"),
+                   cur=Depends(get_cursor)):
+    """The retrain-rule signals for the latest day, their limits, and the history behind them."""
+    rows = db.drift_series(cur, days)
+    if not rows:
+        raise HTTPException(status_code=503, detail="No drift results yet; run src/pipeline/daily.py first.")
+    series = [DriftDay(date=r[0], features_over=r[1], high_share=r[2], share_ratio=round(r[3], 3),
+                       recall=None if r[4] is None else round(r[4], 3), positives=r[5],
+                       input_streak=r[6], share_streak=r[7], perf_streak=r[8], recommendation=r[9] or "")
+              for r in rows]
+    latest = series[-1]
+    top = [DriftFeature(feature=f, psi=round(p, 3)) for f, p in db.drift_top_features(cur, latest.date, 5)]
+    return DriftResponse(latest=latest, limits=DriftLimits(**db.DRIFT_LIMITS), top_features=top, series=series)
 
 
 @app.get("/timemachine", response_model=TimeMachineResponse)
