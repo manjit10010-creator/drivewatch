@@ -214,3 +214,48 @@ The weekly precision at top K (0.54 at K = 20) is about twice the distinct-drive
 - Features match `features_daily` on all 8,556,532 drive-days (0 mismatches).
 - Limits: dev sample of three drive models; the 37 reappearing drives are left out; one day is a small
   sample, so the page is not a measure of overall precision.
+
+## Phase 6: loading a new quarter (Q3 2026)
+
+- **Two jobs, not one.** Backblaze publishes in quarterly batches (and the project plan treats each quarter as a replayable stream), so loading data and scoring a day are separate. The quarterly load (silver for whole months, quality checks, gold rebuild, specs) is run by hand; the daily run (next entry) reads gold only.
+- `src/ingest/add_url.py` adds a zip that the data page does not link to the manifest by URL; the normal downloader and `to_parquet` then take over. Python connections to the download host timed out twice on 2026-12-05 (once recovered by the downloader's retry) while `curl.exe` worked; the downloader does not resume partial files.
+- **Gold now covers 2025-01-01 to 2026-09-30:** `fact_daily_smart` 213,278,634 rows, `fact_failures` 8,030, `dim_drive` 390,298, `dim_model` 86, `dim_date` 638 (about 19 GB). Failures by quarter: 2025 Q1 1,067, Q2 1,061, Q3 1,250, Q4 932; 2026 Q1 1,029, Q2 1,522, Q3 1,169. Quality checks over 638 days: 4 PASS, 2 WARN (2025-05-12 is a partial day; 38 of 8,030 failed drives reappear).
+- **Labels, `features_daily` and `excluded_drives` were not rebuilt with Q3.** Training data and splits stay exactly as evaluated and the test month stays untouched. `excluded_drives` was built on data to June (37 drives).
+- **Checks after every load:** `quality_checks.py` reads the schema from the first file, so new columns in a later quarter could be missed: compare column names by hand (done for Q3). `build_gold.py` blanks the `dim_model` specs: always run `load_specs.py` after it. Back up the gold file first; the Q3 backup (10.7 GB) was deleted on 2026-12-08 after the app checks passed.
+
+## Phase 6: the daily run
+
+- `src/pipeline/daily.py` treats one date as if it had just arrived: day check, features, scores, replace that date's rows in `features_scoring` and `fleet_scores`, drift and retrain rule, one row in `pipeline_runs`. It reads gold only.
+- **Day check** (same 10% tolerance as `quality_checks.py`): rows within 10% of the median of the previous 7 days, failure flag only 0 or 1, no duplicate drives. A failed check stops the run and logs a `failed` row.
+- **Features use only information known on the date:** the 120-day lookback of `build_scoring_features.py`, and drives that failed before the date are left out.
+- **Safe to repeat:** only the processed date's rows are replaced, and storing scores, drift and the log row is one transaction, so a failure leaves nothing half written. `--dry-run` compares a date with the stored rows (want 0, 0, 0 differences) and writes nothing; it does not compute drift.
+- About 20 to 45 seconds per day. Stop the API (and compose) first: DuckDB has one writer.
+- **Limits:** assumes the development sample and one model version; a scheduled run is not set up; there is no minimum-filled-features check like `/predict`'s `MIN_FILLED = 20`; `build_scoring_features.py` and `score_fleet.py` with default settings replace `features_scoring` and `fleet_scores` (use `daily.py` for new days); no tests yet for `daily.py`, `drift.py` or `add_url.py`.
+
+## Phase 6: drift report and retrain rule
+
+- **Drift report (`src/pipeline/drift.py`):** PSI of each of the 25 features against `features_history` (January to March 2026, the period the risk bands were set on). Bins come from the reference quantiles, missing values get their own bin. Thresholds 0.1 and 0.25 are conventions, not laws.
+- **The rule recommends, it never trains or promotes** (`src/pipeline/retrain.py`, called by `daily.py`). Online learning was not chosen: labels arrive up to 30 days late, positives are rare, gradient boosting is not naturally incremental, and a frozen versioned model is auditable. The loop is drift or performance rule, retrain on a rolling window, compare in MLflow, promote only if it wins; `/feedback` supplies labelled data. Keep May 2026 out of any retraining window.
+- **Three signals, each must hold for 7 scored days in a row:** 3 or more features above PSI 0.25 (`smart_9_raw` ignored because it grows as drives age; the three temperature features count as one, so one temperature shift cannot count three times); `high` share above 2 times or below 0.5 times the validation 1.07%; recall of the `high` band below 0.45.
+- **Recall uses only what was known on the date:** drive-days scored 59 to 30 days before it, because their 30-day outcome is known by then.
+- **Why 0.45:** a one-off check on validation gave `high` recall of 0.539 (January), 0.585 (February) and 0.686 (March), 30-day windows from 0.538 to 0.686, and 0.607 for the whole period (9,668 positive drive-days). 0.45 is below every window.
+- **Tables:** `drift_daily` (one row per date, with streaks and the recommendation text) and `drift_features` (PSI per feature per date). 7 tests in `tests/test_retrain.py`.
+- **Q3 backfill (2026-07-02 to 2026-09-30):** 91 of 91 days stored, no day-check stops, streaks 0/0/0 on every day, no recommendation. Features over the limit: 0 on 82 days, 1 on 9 (July to September, from the 2nd). `high` share 1.37 to 1.71 times validation, peak 2026-09-11, elevated all quarter, cause unknown. Recall from 30 July: 0.676 first, 0.595 last, range 0.583 to 0.678, drifting down since early August. The `medium` count ranged from 6,492 to 8,568 with daily moves of up to about 1,000, so the rise on 1 July looks ordinary (cause unknown). June has no drift rows; they start on 2026-07-01.
+- **Limits:** thresholds rest on three months of validation data; re-running an earlier date does not recompute the streaks of later dates.
+
+## Phase 6: drives with no readings
+
+- **Found:** `ZL005208` ranked 1 (0.9950) on 2026-09-30 with no readings: 0 of 21 SMART values since 2026-09-11 (20 before). It was already `high` (0.71 on 2026-09-08), then 0.99 once blank. Drives with blank temperature and power-on hours: 0 (06-30), 1 (07-31), 2 (08-31), 1 (09-30), all `high` and all in the top 50.
+- **Decision: flag, do not hide.** `readings_missing` is added to `/fleet/risk` drives and `/drive/{serial}` (when `temp_c` and `smart_9_raw` are both blank), shown as a badge on the board and a warning on the drive page. Scores and ranks are unchanged. Hiding such drives would remove drives that may really be failing or dead; the flag leaves the call to the operator.
+- **Lesson:** the first version of the rule also required SMART 5, 187, 188 and 197 to be blank. It never matched real data although the tests passed, because blank error counters are stored as 0 in the features. Check test rows against real rows.
+- **Known limit:** on a day with no readings the error counters are stored as 0, so the model and the drive-page charts see "zero errors"; only `miss_smart_187` records the gap. The drive page info text still says SMART values are shown unchanged, which is not true on blank days. Fixing it means rebuilding the features and retraining.
+- **Open:** it is not known whether the blank drives later failed.
+
+## Phase 6: runs and drift on the status page
+
+- `GET /pipeline/runs?limit=` (1 to 100, default 10) reads the last runs from `pipeline_runs`; `GET /pipeline/drift?days=` (1 to 400, default 120) returns the latest day's signals, their limits, the 5 most drifted features and the history from `drift_daily` and `drift_features`. Both answer 503 with a message when the table does not exist yet.
+- The status page shows the runs (failed runs in red) and the three signals with their streaks, a banner for a recommendation, two charts (share ratio and recall, limits as dashed lines) and the top 5 drifted features.
+- **The limits are copied into `db.DRIFT_LIMITS`** because the API image does not contain the pipeline code. `tests/test_runs_drift.py` reads `retrain.py` and fails if the two differ.
+- **Checked by hand on 2026-12-08:** runs 21/09 to 30/09 all `ok`; on 30/09 0 features over, share 1.66 times validation, recall 0.595, no recommendation; the recall line starts on 30/07, as it needs 60 scored days.
+- **Known cosmetic issue:** `smart_9_raw` can top the drifted-feature list in red (PSI 1.018 on 30/09) although the rule ignores it; the note under the list says so.
+- 13 new tests; 158 passed on 2026-12-08. The frontend still has no automated tests.
