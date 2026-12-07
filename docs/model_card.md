@@ -72,15 +72,31 @@ Status: the test month (2026-05-01 to 2026-05-31) is still untouched. Nothing be
 - Fleet scores are computed once a day with the registered model (`models:/drivewatch-risk@production`) and stored in the gold table `fleet_scores`. The API serves that table. Only `POST /predict` scores live, from 25 ready-made features; the rolling and change features need a drive's history and are built by the daily pipeline.
 - Risk bands come from validation false-alarm levels: `high` = score >= 0.2907 (1% false-alarm level, recall 0.607), `medium` = score >= 0.0473 (5% level, recall 0.714), `low` below. Raw scores are inflated by the 3% healthy-row sampling used in training, so fixed score cut-offs mean nothing. Operations should act on the ranked list; the band is a label.
 - `POST /predict` rejects requests with fewer than 20 of the 25 features filled in. With every feature missing the model still returned a very high score (0.9979), higher than for a real failing drive, so an empty or near-empty request must not be scored.
-- Scores exist for June 2026 only (about 2.85 million drive-days). Train/serve consistency was checked on April 2026: the scoring features match the training features exactly with a 120-day lookback. A drive absent for more than 120 days could still differ on its first row back.
+- Scores exist for June to September 2026, made with the frozen model (see the Phase 6 update). Train/serve consistency was checked on April 2026: the scoring features match the training features exactly with a 120-day lookback. A drive absent for more than 120 days could still differ on its first row back.
 
 ### Additional known weaknesses
 - **`smart_188_raw` may be unreliable for Seagate drives (hypothesis, not verified fleet-wide).** On one failing drive the value jumped from 0 to 131,074, then 4,295,294,981, then 12,885,360,647, which looks like several small counters packed into one integer. If so, `delta7_smart_188` and `err_days30_smart_188` are not meaningful for these drives.
 - **Counter resets (hypothesis, not verified).** On the same drive `smart_5_raw` fell from 60,496 to 896 in one day. The change features assume counters only grow, so a reset makes `delta*_smart_5` hugely negative afterwards. The day-to-day decreases of `smart_5_raw` and `smart_197_raw` have not yet been counted in the dev sample.
-- **Mild shift in the high band.** On 2026-06-30, 1.4% of scored drives were in the `high` band against 1.07% on validation. This may be real drift or a changing mix of drives; it is to be watched by the Phase 6 drift checks.
+- **Mild shift in the high band.** On 2026-06-30, 1.4% of scored drives were in the `high` band against 1.07% on validation. This may be real drift or a changing mix of drives; the Phase 6 drift checks later showed 1.37 to 1.71 times the validation share throughout Q3 2026 (cause unknown).
 - **Missing-feature threshold.** The minimum of 20 of 25 features was set from the three development models, where every drive-day had 24 or 25 filled. It must be re-checked when the model is widened to all drive models.
 - **Model names are spelled inconsistently across the fleet** (for example `WUH721816ALE6L4` with and without the `WDC ` prefix). They must be normalised before the `model` field is used on the full fleet.
 - **Reappearing drives.** Drives that come back after a recorded failure were excluded when training and evaluating. A live system may still score them as at-risk.
 
 ### Next evaluation step
 Widen from the three development models to all drive models, re-run feature selection and the comparison, re-check the thresholds above, and only then run the test month once. No tuning after seeing it.
+
+## Phase 6 update: monitoring and further weaknesses (validation results only)
+
+Status: the test month (2026-05-01 to 2026-05-31) is still untouched. Nothing below changes the Phase 4 figures.
+
+### Q3 2026 and monitoring
+- Q3 2026 (July to September) was added to the warehouse and is scored day by day with the frozen model by the daily run. Labels, training features and the model were not rebuilt with it.
+- Each scored day is checked against three signals: input drift (PSI of the 25 features against January to March 2026), the share of drives in the `high` band, and the recall of the `high` band over drive-days scored 59 to 30 days earlier. A recommendation to retrain needs one signal past its limit on 7 scored days in a row. Nothing retrains or promotes a model by itself. The limits rest on only three months of validation data.
+- Q3 monitoring figures (91 days): `high` share 1.37 to 1.71 times the validation share (cause unknown); features over the PSI limit on 0 days to 1 feature at most; recall of the `high` band 0.676 on 30 July falling to 0.595 on 30 September (range 0.583 to 0.678), against 0.607 on validation. No signal was past its limit. These are monitoring figures from stored scores and recorded failures, not the final evaluation, and the recall has drifted down since early August.
+
+### Additional known weaknesses
+- **Blank error counters are stored as 0.** On a day when a drive reports nothing, `smart_5`, `187`, `188` and `197` are stored as 0 in the features, so the model sees "zero errors"; only `miss_smart_187` records the gap. Example: `ZL005208` sent no readings from 2026-09-11 and ranked first on 2026-09-30 (0.9950). Such drives are flagged `readings_missing` (temperature and power-on hours both blank) in the API and app; scores and ranks are unchanged. It is not known whether these drives later failed. Fixing it means rebuilding the features and retraining.
+- **The daily run has no minimum-filled-features check** like `POST /predict` does. Flagged drives are scored, not excluded.
+- **The first `POST /feedback` after a long idle took 1.2 s,** above the 500 ms target (cause unknown, not investigated).
+- **The daily run and drift report assume the development sample and one model version.**
+- **No automated tests for the frontend, `daily.py`, `drift.py` or `add_url.py`.**
