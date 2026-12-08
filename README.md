@@ -42,7 +42,8 @@ flowchart LR
     D --> E["Labels and features<br/>30-day label, rolling windows"]
     E --> F["Training<br/>LightGBM, MLflow"]
     F --> G["MLflow registry<br/>drivewatch-risk @production"]
-    G --> H["Daily fleet scoring<br/>fleet_scores table"]
+    G --> H["Daily run<br/>features, scoring, drift check<br/>fleet_scores, drift_daily, pipeline_runs"]
+    D --> H
     D --> I["FastAPI service"]
     H --> I
     G --> I

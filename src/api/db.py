@@ -169,3 +169,7 @@ def drift_top_features(cur, day, n):
         return []
     return cur.execute(
         f"SELECT feature, psi FROM drift_features WHERE date = ? ORDER BY psi DESC LIMIT {int(n)}", [day]).fetchall()
+
+
+# Features the retrain rule ignores (IGNORED in src/pipeline/retrain.py); the status page greys them out.
+DRIFT_IGNORED = {"smart_9_raw"}

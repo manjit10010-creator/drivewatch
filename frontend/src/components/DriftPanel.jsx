@@ -159,8 +159,13 @@ export default function DriftPanel() {
         <ul className="space-y-1 text-sm">
           {top.map((f) => (
             <li key={f.feature} className="flex justify-between rounded border border-slate-800 bg-slate-900 px-3 py-2">
-              <span className="text-slate-300">{f.feature}</span>
-              <span className={f.psi > limits.psi ? 'text-red-400' : 'text-slate-400'}>{f.psi.toFixed(3)}</span>
+              <span className={f.ignored ? 'text-slate-500' : 'text-slate-300'}>
+                {f.feature}
+                {f.ignored && <span className="ml-2 text-xs">(ignored by the rule)</span>}
+              </span>
+              <span className={f.ignored ? 'text-slate-500' : f.psi > limits.psi ? 'text-red-400' : 'text-slate-400'}>
+                {f.psi.toFixed(3)}
+              </span>
             </li>
           ))}
         </ul>

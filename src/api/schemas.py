@@ -143,6 +143,7 @@ class DriftDay(BaseModel):
 class DriftFeature(BaseModel):
     feature: str
     psi: float
+    ignored: bool  # the retrain rule does not count this feature
 
 
 class DriftLimits(BaseModel):

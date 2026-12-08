@@ -162,7 +162,8 @@ def pipeline_drift(days: int = Query(120, ge=1, le=400, description="How many da
                        input_streak=r[6], share_streak=r[7], perf_streak=r[8], recommendation=r[9] or "")
               for r in rows]
     latest = series[-1]
-    top = [DriftFeature(feature=f, psi=round(p, 3)) for f, p in db.drift_top_features(cur, latest.date, 5)]
+    top = [DriftFeature(feature=f, psi=round(p, 3), ignored=f in db.DRIFT_IGNORED)
+           for f, p in db.drift_top_features(cur, latest.date, 5)]
     return DriftResponse(latest=latest, limits=DriftLimits(**db.DRIFT_LIMITS), top_features=top, series=series)
 
 

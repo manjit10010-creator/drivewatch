@@ -137,3 +137,19 @@ def test_drift_missing_table_gives_503(fleet_client):
 def test_drift_empty_table_gives_503(fleet_client, warehouse):
     warehouse.execute(DRIFT_DDL)
     assert fleet_client.get("/pipeline/drift").status_code == 503
+
+
+def test_drift_marks_ignored_features(fleet_client, drift):
+    drift.execute("INSERT INTO drift_features VALUES ('2026-07-01', 'smart_9_raw', 2.0)")
+    top = fleet_client.get("/pipeline/drift").json()["top_features"]
+    assert len(top) == 5
+    assert (top[0]["feature"], top[0]["ignored"]) == ("smart_9_raw", True)
+    assert (top[1]["feature"], top[1]["ignored"]) == ("a_feature", False)
+
+
+def test_ignored_features_match_the_retrain_rule():
+    pytest.importorskip("duckdb")
+    from src.api import db
+    text = (Path(__file__).resolve().parents[1] / "src" / "pipeline" / "retrain.py").read_text(encoding="utf-8")
+    found = re.search(r"^IGNORED = \{([^}]*)\}", text, re.M).group(1)
+    assert db.DRIFT_IGNORED == set(re.findall(r'"([^"]+)"', found))
