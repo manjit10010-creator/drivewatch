@@ -1,0 +1,6 @@
+# Test image for the DriveWatch API tests: the slim API image plus pinned pytest and httpx.
+# run_tests.ps1 builds it (cached after the first time):
+#   docker build -t drivewatch-api:test -f docker/api/Dockerfile.test docker/api
+FROM drivewatch-api:slim
+COPY requirements-test.txt /tmp/requirements-test.txt
+RUN pip install --no-cache-dir -r /tmp/requirements-test.txt

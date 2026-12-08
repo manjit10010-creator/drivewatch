@@ -259,3 +259,12 @@ The weekly precision at top K (0.54 at K = 20) is about twice the distinct-drive
 - **Checked by hand on 2026-12-08:** runs 21/09 to 30/09 all `ok`; on 30/09 0 features over, share 1.66 times validation, recall 0.595, no recommendation; the recall line starts on 30/07, as it needs 60 scored days.
 - **Known cosmetic issue:** `smart_9_raw` can top the drifted-feature list in red (PSI 1.018 on 30/09) although the rule ignores it; the note under the list says so.
 - 13 new tests; 158 passed on 2026-12-08. The frontend still has no automated tests.
+
+## Phase 6: test image and tests for the pipeline code (2026-12-08)
+
+- **Test image:** `run_tests.ps1` used to install pytest and httpx on every run (it failed once when the container had no internet). It now builds `drivewatch-api:test` from `docker/api/Dockerfile.test` (the slim image plus pytest and httpx pinned in `docker/api/requirements-test.txt`, with the versions found at the first build). The build is cached, so a normal run does not download anything. Only the two top-level packages are pinned, not their dependencies.
+- **`tests/test_drift.py` (8 tests):** the PSI maths (bins, shares, PSI value, empty bin, a shifted sample against a similar one, NULL handling).
+- **`tests/test_daily.py` (14 tests):** the day check (row-count tolerance, bad failure flags, duplicate drives, no rows), the run log and the store step (replaces only that date, safe to repeat). `daily.py` imports `score_fleet`, which pulls in the training code, so the tests register a stand-in module for it; this lets them run in the slim image.
+- **Not covered:** `run_day` (the feature SQL and the scoring) and `compare_with_stored`.
+- **`tests/test_add_url.py` (5 tests, no network):** run in the Windows venv (`python -m pytest -q`), not in `run_tests.ps1`, because they need the ingest packages. They depend on the file-name pattern in `src/ingest/scraper.py`.
+- Still without tests: the frontend.

@@ -271,7 +271,7 @@ frontend/        React app, nginx config, Dockerfile
 src/pipeline/    daily run, drift report and retrain rule
 docker/          spark, ml, api, mlflow images
 reports/         selected features, risk bands
-tests/           158 tests (API and retrain rule) run by run_tests.ps1, plus ingest tests
+tests/           182 tests run by run_tests.ps1, plus ingest tests
 docs/            model_card.md, decisions.md
 data/            git-ignored: bronze/ silver/ gold/ feedback.db
 ```
@@ -282,7 +282,7 @@ data/            git-ignored: bronze/ silver/ gold/ feedback.db
 powershell -ExecutionPolicy Bypass -File .\run_tests.ps1
 ```
 
-Runs the 158 tests (the API and the retrain rule) inside the slim image against fakes and in-memory databases, never against real data. Two further scripts check behaviour on a fresh clone: `check_fresh_clone.ps1` (API alone) and `check_compose.ps1` (the full compose stack).
+Runs the 182 tests (the API, the retrain rule, the drift maths and the daily-run checks) inside a test image (the slim image plus pinned pytest and httpx, built by `run_tests.ps1` on first use) against fakes and in-memory databases, never against real data. Two further scripts check behaviour on a fresh clone: `check_fresh_clone.ps1` (API alone) and `check_compose.ps1` (the full compose stack).
 
 ## Status
 
