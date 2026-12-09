@@ -2,9 +2,13 @@
 import datetime as dt
 from types import SimpleNamespace
 
+import pytest
+
+pytest.importorskip("fastapi")  # skip this file where the API packages are not installed
+pytest.importorskip("duckdb")
+
 import duckdb
 import numpy as np
-import pytest
 from fastapi import HTTPException
 
 from src.api import main, predict

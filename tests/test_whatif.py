@@ -1,9 +1,14 @@
 """What-if panel: POST /whatif and the stored features returned by /drive/{serial}/explain."""
 import logging
 
+import pytest
+
+pytest.importorskip("fastapi")  # skip this file where the API packages are not installed
+pytest.importorskip("duckdb")
+pytest.importorskip("httpx")  # TestClient needs it
+
 import duckdb
 import numpy as np
-import pytest
 from fastapi.testclient import TestClient
 
 from src.api import predict

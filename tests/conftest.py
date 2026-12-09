@@ -5,12 +5,11 @@ The tests never touch the real warehouse, the MLflow registry or data/feedback.d
 - the warehouse is a small in-memory DuckDB (fleet_scores and features_scoring with a few drives),
 - the feedback database is a fresh SQLite file in a temporary folder.
 
-Run them inside the API image (it has duckdb, lightgbm and fastapi; pytest and httpx are added on the fly).
-From the repo root, one short command per step (long pasted lines get cut off):
-    docker run -d --rm --name dwtest -v "${PWD}:/workspace" drivewatch-api:slim sleep 600
-    docker exec dwtest pip install -q pytest httpx
-    docker exec dwtest python -m pytest -q -p no:cacheprovider tests/test_predict.py tests/test_feedback.py tests/test_fleet.py tests/test_fresh_clone.py
-    docker rm -f dwtest
+Run them with run_tests.ps1 from the repo root. It builds the drivewatch-api:test image
+(the slim API image plus pytest and httpx) and runs the test files it names, so a new
+test file must be added to that script:
+    powershell -ExecutionPolicy Bypass -File run_tests.ps1
+On Windows without the API packages, the API tests are skipped.
 """
 import numpy as np
 import pytest
@@ -47,6 +46,7 @@ class FakeBooster:
 def make_model():
     """Factory: make_model(features=None, bands=None) -> LoadedModel around a FakeBooster."""
     def _make(features=None, bands=None):
+        pytest.importorskip("fastapi")  # src.api.predict needs it
         from src.api.predict import FEATURES, LoadedModel
         feats = list(features or FEATURES)
         return LoadedModel(booster=FakeBooster(feats), version=1, features=feats, bands=dict(bands or BANDS))
@@ -61,6 +61,7 @@ def fake_model(make_model):
 @pytest.fixture
 def full_body():
     """A request body with all 25 features filled in (every value 1.0)."""
+    pytest.importorskip("fastapi")
     from src.api.predict import FEATURES
     return {name: 1.0 for name in FEATURES}
 
@@ -130,6 +131,7 @@ def empty_warehouse():
 
 def _make_client(monkeypatch, feedback_path, model, con=None):
     """An API client whose warehouse, model and feedback file are all test doubles."""
+    pytest.importorskip("fastapi")
     pytest.importorskip("httpx")  # FastAPI's TestClient needs it
     pytest.importorskip("duckdb")
     from fastapi.testclient import TestClient
