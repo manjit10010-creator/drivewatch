@@ -41,6 +41,10 @@ def parse_args():
     p.add_argument("--horizon", type=int, default=30)
     p.add_argument("--start", default="2025-02-01", help="first output date (earlier days are history only)")
     p.add_argument("--all-models", action="store_true")
+    p.add_argument("--suffix", default="",
+                   help="table name suffix: _all reads labels_h30_all and excluded_drives_all, writes features_daily_all")
+    p.add_argument("--chunks", type=int, default=1,
+                   help="build in N groups of drives (windows are per drive, so the result is identical); saves memory")
     return p.parse_args()
 
 
@@ -48,9 +52,12 @@ def col(n):
     return f"smart_{n}_raw"
 
 
-def build_sql(h, start, model_filter):
-    labels = f"labels_h{h}"
-    out = "features_daily" if h == 30 else f"features_daily_h{h}"
+def build_sql(h, start, model_filter, suffix="", chunk=None):
+    labels = f"labels_h{h}{suffix}"
+    out = ("features_daily" if h == 30 else f"features_daily_h{h}") + suffix
+    chunk_filter = ""
+    if chunk is not None:  # (index, count): every drive belongs to exactly one group
+        chunk_filter = f"\n      AND hash(serial_number) % {chunk[1]} = {chunk[0]}"
 
     base_cols = []
     for n in COUNTERS:
@@ -73,8 +80,8 @@ def build_sql(h, start, model_filter):
            {", ".join(base_cols)}
     FROM fact_daily_smart
     WHERE {model_filter}
-      AND serial_number NOT IN (SELECT serial_number FROM excluded_drives)
-      AND CAST(date AS DATE) <= (SELECT MAX(date) FROM {labels})
+      AND serial_number NOT IN (SELECT serial_number FROM excluded_drives{suffix})
+      AND CAST(date AS DATE) <= (SELECT MAX(date) FROM {labels}){chunk_filter}
     """
 
     inc_cols = ", ".join(
@@ -115,8 +122,7 @@ def build_sql(h, start, model_filter):
     for n in COUNTERS + OTHER_RAW + [TEMP_ATTR]:
         feats.append(f"miss_smart_{n}")
 
-    final = f"""
-    CREATE OR REPLACE TABLE {out} AS
+    select_sql = f"""
     WITH f AS (
         SELECT date, serial_number, model, {", ".join(feats)}
         FROM step
@@ -130,6 +136,10 @@ def build_sql(h, start, model_filter):
     FROM f JOIN {labels} l USING (date, serial_number)
     WHERE f.date >= CAST('{start}' AS DATE)
     """
+    if chunk is None or chunk[0] == 0:
+        final = f"CREATE OR REPLACE TABLE {out} AS {select_sql}"
+    else:
+        final = f"INSERT INTO {out} SELECT * FROM ({select_sql})"
     return base, step, final, out, labels
 
 
@@ -155,15 +165,21 @@ def main():
     else:
         model_filter = "model IN (" + ", ".join(f"'{m}'" for m in DEV_MODELS) + ")"
 
-    base, step, final, out, labels = build_sql(args.horizon, args.start, model_filter)
-
-    print("1/3 base table (typed columns, filled counters, missing flags)...")
-    con.execute(base)
-    print(f"    {con.execute('SELECT COUNT(*) FROM base').fetchone()[0]:,} rows  ({time.time() - t0:.0f}s)")
-    print("2/3 counter-increase flags...")
-    con.execute(step)
-    print(f"3/3 windows and write to {out} (the slow step; can take several minutes)...")
-    con.execute(final)
+    k = max(1, args.chunks)
+    for i in range(k):
+        chunk = (i, k) if k > 1 else None
+        base, step, final, out, labels = build_sql(args.horizon, args.start, model_filter, args.suffix, chunk)
+        tag = f"chunk {i + 1}/{k}: " if k > 1 else ""
+        print(f"{tag}1/3 base table (typed columns, filled counters, missing flags)...")
+        con.execute(base)
+        print(f"    {con.execute('SELECT COUNT(*) FROM base').fetchone()[0]:,} rows  ({time.time() - t0:.0f}s)")
+        print(f"{tag}2/3 counter-increase flags...")
+        con.execute(step)
+        print(f"{tag}3/3 windows and write to {out} (the slow step; can take several minutes)...")
+        con.execute(final)
+        con.execute("DROP TABLE IF EXISTS step")
+        con.execute("DROP TABLE IF EXISTS base")
+        print(f"    {tag}written ({time.time() - t0:.0f}s)")
 
     n, pos, drives = con.execute(f"SELECT COUNT(*), SUM(label), COUNT(DISTINCT serial_number) FROM {out}").fetchone()
     expected = con.execute(f"SELECT COUNT(*) FROM {labels} WHERE date >= CAST('{args.start}' AS DATE)").fetchone()[0]

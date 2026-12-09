@@ -38,6 +38,8 @@ def parse_args():
     p.add_argument("--all-models", action="store_true", help="use every model, not just the dev sample")
     p.add_argument("--day-zero", choices=["positive", "negative"], default="positive")
     p.add_argument("--verify", action="store_true", help="read-only check of class balance; writes nothing")
+    p.add_argument("--suffix", default="",
+                   help="table name suffix: _all writes labels_h30_all and excluded_drives_all")
     p.add_argument("--ignore-cutoff", action="store_true",
                    help="verify only: do not drop the last H days (reproduces the EDA notebook numerator)")
     return p.parse_args()
@@ -86,6 +88,7 @@ def verify(con, args, cutoff):
 def build(con, args, cutoff, max_date):
     h = args.horizon
     lo = 0 if args.day_zero == "positive" else 1
+    ex = f"excluded_drives{args.suffix}"
     start, end = args.start, min(dt.date.fromisoformat(args.end), cutoff).isoformat()
     t0 = time.time()
 
@@ -99,8 +102,8 @@ def build(con, args, cutoff, max_date):
     print(f"Drives with a failure row: {n_failed:,}  (handover expects 6,861)")
 
     # Rule from the data: any drive with rows after its first failure date.
-    con.execute("""
-        CREATE OR REPLACE TABLE excluded_drives AS
+    con.execute(f"""
+        CREATE OR REPLACE TABLE {ex} AS
         SELECT f.serial_number,
                any_value(s.model)               AS model,
                f.failure_date,
@@ -113,7 +116,7 @@ def build(con, args, cutoff, max_date):
         WHERE CAST(s.date AS DATE) > f.failure_date
         GROUP BY f.serial_number, f.failure_date
     """)
-    n_ex, rows_ex = con.execute("SELECT COUNT(*), COALESCE(SUM(rows_after_failure), 0) FROM excluded_drives").fetchone()
+    n_ex, rows_ex = con.execute(f"SELECT COUNT(*), COALESCE(SUM(rows_after_failure), 0) FROM {ex}").fetchone()
     print(f"Excluded drives: {n_ex:,} with {rows_ex:,} rows after failure  (handover: 37 drives, 5,157 rows)")
 
     if args.all_models:
@@ -123,7 +126,7 @@ def build(con, args, cutoff, max_date):
         params = list(DEV_MODELS)
 
     last_ok = "CAST(s.date AS DATE) <= f.failure_date" if lo == 0 else "CAST(s.date AS DATE) < f.failure_date"
-    table = f"labels_h{h}"
+    table = f"labels_h{h}{args.suffix}"
     con.execute(f"""
         CREATE OR REPLACE TABLE {table} AS
         SELECT CAST(s.date AS DATE) AS date,
@@ -139,7 +142,7 @@ def build(con, args, cutoff, max_date):
         WHERE {model_filter}
           AND CAST(s.date AS DATE) BETWEEN CAST('{start}' AS DATE) AND CAST('{end}' AS DATE)
           AND (f.failure_date IS NULL OR {last_ok})
-          AND s.serial_number NOT IN (SELECT serial_number FROM excluded_drives)
+          AND s.serial_number NOT IN (SELECT serial_number FROM {ex})
     """, params)
 
     n, pos, drives = con.execute(f"SELECT COUNT(*), SUM(label), COUNT(DISTINCT serial_number) FROM {table}").fetchone()

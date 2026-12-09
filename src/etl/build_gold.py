@@ -14,6 +14,9 @@ import duckdb
 # SMART attributes kept in fact_daily_smart (raw values). The other ~70 stay in silver.
 SMART_IDS = [1, 3, 4, 5, 7, 9, 10, 12, 187, 188, 189, 190, 192, 193, 194, 197, 198, 199, 240, 241, 242]
 
+# Models that Backblaze spells two ways (found with measure_fleet.py): use one spelling everywhere.
+MODEL_ALIASES = {"WUH721816ALE6L4": "WDC WUH721816ALE6L4"}
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -26,7 +29,9 @@ def main():
     con.execute("SET memory_limit='5GB'")
     con.execute("SET threads=4")
     con.execute("SET temp_directory='/tmp/duckdb_tmp'")
-    src = f"read_parquet('{args.silver}', hive_partitioning=true)"
+    renames = " ".join(f"WHEN model = '{a}' THEN '{b}'" for a, b in MODEL_ALIASES.items())
+    src = (f"(SELECT * REPLACE (CASE {renames} ELSE model END AS model) "
+           f"FROM read_parquet('{args.silver}', hive_partitioning=true))")
 
     smart_cols = ",\n            ".join(f"smart_{i}_raw" for i in SMART_IDS)
 
