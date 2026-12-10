@@ -58,6 +58,10 @@ def parse_args():
     p.add_argument("--grouped", action="store_true", help="grouped-by-drive check inside the train period")
     p.add_argument("--tag", default="base", help="short name for this run (used in file names)")
     p.add_argument("--no-mlflow", action="store_true")
+    p.add_argument("--chunk-days", type=int, default=10,
+                   help="days per validation chunk when scoring (smaller = less memory)")
+    p.add_argument("--with-manufacturer", action="store_true",
+                   help="also use the manufacturer column (as a category), on top of the chosen features")
     return p.parse_args()
 
 
@@ -105,7 +109,11 @@ def main():
     t0 = time.time()
     con = connect()
     all_feats = feature_columns(con, args.table)
+    if args.with_manufacturer:
+        all_feats = all_feats + ["manufacturer"]
     base_feats = load_feature_list(args.features_file, args.top_k) if args.features_file else all_feats
+    if args.with_manufacturer and "manufacturer" not in base_feats:
+        base_feats = base_feats + ["manufacturer"]
     unknown = [c for c in base_feats if c not in all_feats]
     if unknown:
         raise SystemExit(f"Features not found in table {args.table}: {unknown}")
@@ -122,7 +130,7 @@ def main():
           f"({ytr.mean():.2%} of the sample)  [{time.time() - t0:.0f}s]")
 
     # text columns -> categories with the categories fixed from the training sample
-    cat_levels = {c: sorted(tr[c].dropna().unique().tolist()) for c in feats if tr[c].dtype == object}
+    cat_levels = {c: sorted(tr[c].dropna().unique().tolist()) for c in feats if not pd.api.types.is_numeric_dtype(tr[c])}
     if cat_levels:
         print("Categorical columns:", {c: len(v) for c, v in cat_levels.items()})
 
@@ -150,7 +158,7 @@ def main():
     checkpoints = sorted({c for c in args.checkpoints if c <= args.rounds} | {args.rounds})
     days, serials, ys = [], [], []
     scores = {it: [] for it in checkpoints}
-    for a, b in chunk_ranges(*eval_range):
+    for a, b in chunk_ranges(*eval_range, days=args.chunk_days):
         df = load_chunk(con, args.table, feats, a, b, only_group=args.grouped)
         if df.empty:
             continue
