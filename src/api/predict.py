@@ -32,12 +32,14 @@ MODEL_NAME = "drivewatch-risk"
 MODEL_URI = f"models:/{MODEL_NAME}@production"
 BANDS_PATH = "reports/risk_bands_v2.json"  # model version 2
 TOP_N = 5  # how many contributing features to return
-# A request needs at least this many of the 25 features filled in. In June 2026 every real drive-day of the
-# 3 development models had 24 or 25 filled (check_nonnull.py), so 20 leaves room for drive models that do not
-# report some SMART attributes while still rejecting an empty or nearly empty body, which LightGBM would
-# otherwise score as a confident 'high' (all-missing values follow the learned missing-value branches).
-# Re-check this number when the model is widened to all drive models.
-MIN_FILLED = 20
+# A request needs at least this many of the 25 features filled in. Re-checked on ALL drive models (model
+# version 2, features_scoring June to September 2026, 43,953,962 drive-days): 98.98% have 25 filled, the lowest
+# is 19 (every day of the boot drive DELLBOSS VD, which never reports temperature or the lifetime counters
+# 9/12/193, plus a few hundred hard-drive days without readings). 19 therefore accepts every drive the daily
+# pipeline scores (so the what-if panel works for all of them), while still rejecting an empty or nearly empty
+# body, which LightGBM would otherwise score as a confident 'high' (all-missing values follow the learned
+# missing-value branches).
+MIN_FILLED = 19
 
 # The 25 features of the production model (reports/selected_features_25.txt). load_model() checks that the
 # registry model expects exactly these names, so a mismatch stops /predict instead of scoring garbage.
