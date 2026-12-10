@@ -1,0 +1,789 @@
+{
+  "meta": {
+    "model": "drivewatch-risk",
+    "version": 2,
+    "features": [
+      "err_days30_smart_197",
+      "err_days30_smart_188",
+      "err_days30_smart_187",
+      "smart_193_raw",
+      "delta30_smart_197",
+      "err_days30_smart_5",
+      "smart_9_raw",
+      "smart_187_raw",
+      "delta7_smart_187",
+      "smart_188_raw",
+      "delta7_smart_5",
+      "delta30_smart_198",
+      "smart_197_raw",
+      "delta7_smart_188",
+      "smart_12_raw",
+      "smart_5_raw",
+      "delta7_smart_197",
+      "temp_c",
+      "n_obs_30",
+      "temp_std_14",
+      "temp_std_30",
+      "err_days30_smart_198",
+      "miss_smart_187",
+      "err_days30_smart_199",
+      "delta7_smart_198"
+    ],
+    "table": "features_daily_all",
+    "test": [
+      "2026-05-01",
+      "2026-05-31"
+    ],
+    "bands": {
+      "high": 0.3464183509349823,
+      "medium": 0.0632300078868866,
+      "very_high_info": 0.8350081443786621
+    },
+    "rows": 10899205,
+    "positives": 11348
+  },
+  "ranking": {
+    "model v2 (test)": {
+      "rows": 10899205,
+      "positives": 11348,
+      "pr_auc": 0.12490055670586003,
+      "pr_auc_random_baseline": 0.0010411768564771468,
+      "roc_auc": 0.8890405570306589,
+      "recall_at_fpr": {
+        "0.01": 0.5755199154035954,
+        "0.001": 0.25052872752908
+      },
+      "weekly": {
+        "base_rate_drive_weeks": 0.0013497725803341537,
+        "weeks": 5,
+        "top20": {
+          "mean_precision": 0.55,
+          "true_picks": 55,
+          "picks": 100
+        },
+        "top50": {
+          "mean_precision": 0.472,
+          "true_picks": 118,
+          "picks": 250
+        },
+        "top100": {
+          "mean_precision": 0.40599999999999997,
+          "true_picks": 203,
+          "picks": 500
+        }
+      }
+    },
+    "rule smart_5+197 (test)": {
+      "rows": 10899205,
+      "positives": 11348,
+      "pr_auc": 0.023557040122143817,
+      "pr_auc_random_baseline": 0.0010411768564771468,
+      "roc_auc": 0.8154086705571338,
+      "recall_at_fpr": {
+        "0.01": 0.3162671836446951,
+        "0.001": 0.040888262248854425
+      },
+      "weekly": {
+        "base_rate_drive_weeks": 0.0013497725803341537,
+        "weeks": 5,
+        "top20": {
+          "mean_precision": 0.15,
+          "true_picks": 15,
+          "picks": 100
+        },
+        "top50": {
+          "mean_precision": 0.11600000000000002,
+          "true_picks": 29,
+          "picks": 250
+        },
+        "top100": {
+          "mean_precision": 0.11400000000000002,
+          "true_picks": 57,
+          "picks": 500
+        }
+      }
+    }
+  },
+  "frozen_bands": {
+    "high": {
+      "threshold": 0.3464183509349823,
+      "recall": 0.5849488896721889,
+      "false_alarm_rate": 0.010914360833357749,
+      "share_flagged": 0.011512032299603504,
+      "precision": 0.05290423361387401
+    },
+    "medium": {
+      "threshold": 0.0632300078868866,
+      "recall": 0.6886676066267183,
+      "false_alarm_rate": 0.04576198971018815,
+      "share_flagged": 0.046431368159420804,
+      "precision": 0.015442680288105283
+    }
+  },
+  "business_view": {
+    "20": {
+      "total_failing": 855,
+      "model_caught": 44.0,
+      "model_replaced": 100.0,
+      "rule_caught": 11.0,
+      "random_caught_mean": 0.15
+    },
+    "50": {
+      "total_failing": 855,
+      "model_caught": 89.0,
+      "model_replaced": 250.0,
+      "rule_caught": 17.0,
+      "random_caught_mean": 0.15
+    },
+    "100": {
+      "total_failing": 855,
+      "model_caught": 146.0,
+      "model_replaced": 500.0,
+      "rule_caught": 35.0,
+      "random_caught_mean": 0.65
+    }
+  },
+  "per_model": [
+    {
+      "model": "TOSHIBA MG07ACA14TA",
+      "rows": 1148311,
+      "positives": 1509,
+      "pr_auc": 0.22964605971164537,
+      "high_recall": 0.7137176938369781,
+      "high_false_alarms": 0.006709091892061577
+    },
+    {
+      "model": "ST12000NM0008",
+      "rows": 568598,
+      "positives": 1055,
+      "pr_auc": 0.3214301825212172,
+      "high_recall": 0.804739336492891,
+      "high_false_alarms": 0.012888891238196929
+    },
+    {
+      "model": "ST24000NM002H",
+      "rows": 295257,
+      "positives": 991,
+      "pr_auc": 0.011066983610547677,
+      "high_recall": 0.017154389505549948,
+      "high_false_alarms": 0.0038128767849496714
+    },
+    {
+      "model": "WDC WUH721816ALE6L4",
+      "rows": 828931,
+      "positives": 984,
+      "pr_auc": 0.04533116306831118,
+      "high_recall": 0.4136178861788618,
+      "high_false_alarms": 0.015325860230183817
+    },
+    {
+      "model": "TOSHIBA MG08ACA16TA",
+      "rows": 1234354,
+      "positives": 938,
+      "pr_auc": 0.08448188655224835,
+      "high_recall": 0.4936034115138593,
+      "high_false_alarms": 0.01078387178372909
+    },
+    {
+      "model": "HGST HUH721212ALN604",
+      "rows": 293469,
+      "positives": 926,
+      "pr_auc": 0.1454175414416014,
+      "high_recall": 0.8498920086393088,
+      "high_false_alarms": 0.0461504804421914
+    },
+    {
+      "model": "WDC WUH722222ALE6L4",
+      "rows": 1412841,
+      "positives": 688,
+      "pr_auc": 0.36164554022552076,
+      "high_recall": 0.686046511627907,
+      "high_false_alarms": 0.001687494202115493
+    },
+    {
+      "model": "ST16000NM001G",
+      "rows": 1076814,
+      "positives": 601,
+      "pr_auc": 0.26708659238521665,
+      "high_recall": 0.7271214642262895,
+      "high_false_alarms": 0.0049971520507557515
+    },
+    {
+      "model": "HGST HUH721212ALE604",
+      "rows": 405261,
+      "positives": 567,
+      "pr_auc": 0.14802929489646427,
+      "high_recall": 0.708994708994709,
+      "high_false_alarms": 0.03147069143599856
+    },
+    {
+      "model": "ST8000NM0055",
+      "rows": 401229,
+      "positives": 377,
+      "pr_auc": 0.17266814215878576,
+      "high_recall": 0.6657824933687002,
+      "high_false_alarms": 0.018505583107980002
+    },
+    {
+      "model": "TOSHIBA MG10ACA20TE",
+      "rows": 721018,
+      "positives": 365,
+      "pr_auc": 0.11934530690972944,
+      "high_recall": 0.547945205479452,
+      "high_false_alarms": 0.0040615941375391484
+    },
+    {
+      "model": "TOSHIBA MG08ACA16TEY",
+      "rows": 149299,
+      "positives": 329,
+      "pr_auc": 0.01856854070485763,
+      "high_recall": 0.20972644376899696,
+      "high_false_alarms": 0.014372021212324629
+    },
+    {
+      "model": "WDC WUH721816ALE6L0",
+      "rows": 91117,
+      "positives": 303,
+      "pr_auc": 0.025985538525045995,
+      "high_recall": 0.39603960396039606,
+      "high_false_alarms": 0.05554209703349704
+    },
+    {
+      "model": "ST14000NM0138",
+      "rows": 37723,
+      "positives": 296,
+      "pr_auc": 0.46951522819376695,
+      "high_recall": 1.0,
+      "high_false_alarms": 0.04734549923851765
+    },
+    {
+      "model": "ST8000DM002",
+      "rows": 186285,
+      "positives": 241,
+      "pr_auc": 0.04594518331350888,
+      "high_recall": 0.37344398340248963,
+      "high_false_alarms": 0.01806024381329148
+    },
+    {
+      "model": "ST12000NM001G",
+      "rows": 406230,
+      "positives": 221,
+      "pr_auc": 0.1465209180903464,
+      "high_recall": 0.6334841628959276,
+      "high_false_alarms": 0.01047513725065208
+    },
+    {
+      "model": "TOSHIBA MG08ACA16TE",
+      "rows": 194497,
+      "positives": 200,
+      "pr_auc": 0.06804008135217722,
+      "high_recall": 0.74,
+      "high_false_alarms": 0.021153183013633767
+    },
+    {
+      "model": "ST14000NM001G",
+      "rows": 323969,
+      "positives": 139,
+      "pr_auc": 0.11398707551634243,
+      "high_recall": 0.8273381294964028,
+      "high_false_alarms": 0.015041842942284531
+    },
+    {
+      "model": "HGST HUH721212ALE600",
+      "rows": 80465,
+      "positives": 133,
+      "pr_auc": 0.6219655540295823,
+      "high_recall": 0.8045112781954887,
+      "high_false_alarms": 0.004705472289996514
+    },
+    {
+      "model": "WDC WUH722626ALE6L4",
+      "rows": 148797,
+      "positives": 126,
+      "pr_auc": 0.17377277119674345,
+      "high_recall": 0.38095238095238093,
+      "high_false_alarms": 0.0016210289834601233
+    },
+    {
+      "model": "TOSHIBA MG11ACA24TE",
+      "rows": 296639,
+      "positives": 105,
+      "pr_auc": 0.001929143140219878,
+      "high_recall": 0.10476190476190476,
+      "high_false_alarms": 0.002421307506053269
+    },
+    {
+      "model": "WDC WUH721414ALE6L4",
+      "rows": 266887,
+      "positives": 81,
+      "pr_auc": 0.029156177110938843,
+      "high_recall": 0.3333333333333333,
+      "high_false_alarms": 0.006229245219372878
+    },
+    {
+      "model": "ST10000NM0086",
+      "rows": 29230,
+      "positives": 65,
+      "pr_auc": 0.23388781699853592,
+      "high_recall": 0.6461538461538462,
+      "high_false_alarms": 0.04731698954225956
+    },
+    {
+      "model": "ST12000NM0007",
+      "rows": 29823,
+      "positives": 34,
+      "pr_auc": 0.030647499094217538,
+      "high_recall": 0.47058823529411764,
+      "high_false_alarms": 0.04427808922756722
+    },
+    {
+      "model": "TOSHIBA MG07ACA14TEY",
+      "rows": 30397,
+      "positives": 24,
+      "pr_auc": 0.5165014517623056,
+      "high_recall": 0.7083333333333334,
+      "high_false_alarms": 0.0013498831198762058
+    },
+    {
+      "model": "ST14000NM0018",
+      "rows": 1911,
+      "positives": 20,
+      "pr_auc": 1.0,
+      "high_recall": 1.0,
+      "high_false_alarms": 0.04019037546271814
+    },
+    {
+      "model": "WDC WUH722016CLE6L4",
+      "rows": 1770,
+      "positives": 12,
+      "pr_auc": 0.005197485864578993,
+      "high_recall": 0.0,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "TOSHIBA MG09ACA16TE",
+      "rows": 24365,
+      "positives": 11,
+      "pr_auc": 0.5532654626898486,
+      "high_recall": 0.5454545454545454,
+      "high_false_alarms": 0.008622813500862282
+    },
+    {
+      "model": "ST16000NM002J",
+      "rows": 14326,
+      "positives": 4,
+      "pr_auc": 0.77,
+      "high_recall": 1.0,
+      "high_false_alarms": 0.004398826979472141
+    },
+    {
+      "model": "ST16000NM002H",
+      "rows": 959,
+      "positives": 3,
+      "pr_auc": 0.02054794520547945,
+      "high_recall": 0.0,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "DELLBOSS VD",
+      "rows": 13355,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "Seagate BarraCuda SSD ZA250CM10002",
+      "rows": 14395,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "Seagate BarraCuda 120 SSD ZA250CM10003",
+      "rows": 33187,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "HGST HUH728080ALE600",
+      "rows": 3184,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0571608040201005
+    },
+    {
+      "model": "ST500LM021",
+      "rows": 682,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "ST8000NM000A",
+      "rows": 7344,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "Seagate IronWolf ZA250NM10002",
+      "rows": 6079,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "ST500LM030",
+      "rows": 4737,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.005699810006333122
+    },
+    {
+      "model": "CT250MX500SSD1",
+      "rows": 21521,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.002927373263324195
+    },
+    {
+      "model": "WD Blue SA510 2.5 250GB",
+      "rows": 4429,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "ST500LM012 HN",
+      "rows": 1643,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "WDC WD5000LPVX",
+      "rows": 1175,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "TOSHIBA MG11ACA16TE",
+      "rows": 2308,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "TOSHIBA MQ01ABF050M",
+      "rows": 2880,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.02847222222222222
+    },
+    {
+      "model": "HGST HUH721010ALE600",
+      "rows": 619,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "MTFDDAV240TCB",
+      "rows": 2655,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "WDC WDS250G2B0A",
+      "rows": 5295,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "ST12000NM000J",
+      "rows": 33242,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.002948077732988388
+    },
+    {
+      "model": "ST12000NM003G",
+      "rows": 865,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "ST18000NM000J",
+      "rows": 2108,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.006641366223908918
+    },
+    {
+      "model": "ST14000NM000J",
+      "rows": 15115,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0055573933178961294
+    },
+    {
+      "model": "TOSHIBA MQ01ABF050",
+      "rows": 3199,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.003751172241325414
+    },
+    {
+      "model": "ST16000NM000J",
+      "rows": 5107,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.007049148227922459
+    },
+    {
+      "model": "WDC WD5000LPCX",
+      "rows": 1085,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "Seagate SSD",
+      "rows": 2977,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "HGST HUS728T8TALE6L4",
+      "rows": 558,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "ST8000DM005",
+      "rows": 522,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.05938697318007663
+    },
+    {
+      "model": "TOSHIBA HDWF180",
+      "rows": 1483,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.023600809170600135
+    },
+    {
+      "model": "Seagate BarraCuda 120 SSD ZA500CM10003",
+      "rows": 93,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "ST10000NM001G",
+      "rows": 864,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "HGST HUH728080ALE604",
+      "rows": 2151,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.011622501162250116
+    },
+    {
+      "model": "ST16000NM005G",
+      "rows": 775,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "ST14000NM002J",
+      "rows": 774,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.040051679586563305
+    },
+    {
+      "model": "Samsung SSD 850 PRO 1TB",
+      "rows": 31,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "ST12000NM002H",
+      "rows": 93,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "ST16000NM000G",
+      "rows": 465,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "Micron 5300 MTFDDAK480TDS",
+      "rows": 106,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "Seagate FireCuda 120 SSD ZA500GM10001",
+      "rows": 186,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "WDC WD5000BPKT",
+      "rows": 214,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "Seagate BarraCuda SSD ZA2000CM10002",
+      "rows": 62,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "ST12000NM0117",
+      "rows": 186,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "Seagate BarraCuda SSD ZA500CM10002",
+      "rows": 320,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "ST1000LM024 HN",
+      "rows": 20,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.55
+    },
+    {
+      "model": "SSDSCKKB240GZR",
+      "rows": 31,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "MTFDDAV480TCB",
+      "rows": 62,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "Samsung SSD 850 EVO 1TB",
+      "rows": 62,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "Samsung SSD 870 EVO 2TB",
+      "rows": 31,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "SSDSCKKB480G8R",
+      "rows": 31,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "Micron 5400 MTFDDAK480TGA",
+      "rows": 65,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    },
+    {
+      "model": "Samsung SSD 860 PRO 2TB",
+      "rows": 62,
+      "positives": 0,
+      "pr_auc": null,
+      "high_recall": null,
+      "high_false_alarms": 0.0
+    }
+  ],
+  "no_failure_models_high_false_alarms": 0.0036838630671309712
+}
