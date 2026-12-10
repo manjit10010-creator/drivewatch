@@ -30,7 +30,7 @@ pred_log = logging.getLogger("drivewatch.predictions")  # one JSON line per pred
 TRACKING_URI = "sqlite:////workspace/mlflow.db"  # the repo is mounted at /workspace in the container
 MODEL_NAME = "drivewatch-risk"
 MODEL_URI = f"models:/{MODEL_NAME}@production"
-BANDS_PATH = "reports/risk_bands.json"
+BANDS_PATH = "reports/risk_bands_v2.json"  # model version 2
 TOP_N = 5  # how many contributing features to return
 # A request needs at least this many of the 25 features filled in. In June 2026 every real drive-day of the
 # 3 development models had 24 or 25 filled (check_nonnull.py), so 20 leaves room for drive models that do not

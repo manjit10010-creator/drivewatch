@@ -2,7 +2,7 @@
 
 Reads the 25 model features from a features table (default: features_scoring, built by
 build_scoring_features.py), scores every drive-day with models:/drivewatch-risk@production, assigns a
-risk band from reports/risk_bands.json (made by risk_bands.py) and writes table fleet_scores:
+risk band from reports/risk_bands_v2.json (made by risk_bands.py) and writes table fleet_scores:
 
     date, serial_number, model, model_version, risk_score, risk_band, rank_in_day
 
@@ -10,7 +10,7 @@ rank_in_day = 1 is the riskiest drive that day. This is also step 4 of the daily
 reads fleet_scores instead of scoring 95,000 drives on every request.
 
 Before scoring it checks that the registry model gives exactly the same predictions as the model file
-data/models/final_s1.txt on the first chunk (it should: the registry holds that file).
+data/models/final2_base25_s1.txt (version 2) on the first chunk (it should: the registry holds that file).
 
 Run from the repo root, inside the drivewatch-ml Docker image:
     python src/models/score_fleet.py
@@ -74,9 +74,9 @@ def parse_args():
     p.add_argument("--out-table", default="fleet_scores")
     p.add_argument("--start", default=None, help="first date to score (default: first date in the table)")
     p.add_argument("--end", default=None, help="last date to score (default: last date in the table)")
-    p.add_argument("--bands", default="reports/risk_bands.json")
+    p.add_argument("--bands", default="reports/risk_bands_v2.json")
     p.add_argument("--features-file", default="reports/selected_features_25.txt")
-    p.add_argument("--check-file", default="data/models/final_s1.txt")
+    p.add_argument("--check-file", default="data/models/final2_base25_s1.txt")
     return p.parse_args()
 
 
@@ -105,7 +105,7 @@ def main():
     print(f"Scoring {args.table} from {d0} to {d1}  (table holds {lo} to {hi})")
 
     cols = ["date", "serial_number", "model"] + feats
-    parts = []
+    n_parts = 0
     checked = False
     for a, b in date_chunks(d0, d1):
         df = read_chunk(con, args.table, cols, a, b)
@@ -121,28 +121,31 @@ def main():
             except Exception as exc:  # the check is a bonus; do not stop scoring because of it
                 print(f"Could not compare with {args.check_file}: {exc}")
             checked = True
-        parts.append(pd.DataFrame({
+        part = pd.DataFrame({
             "date": df["date"],
             "serial_number": df["serial_number"],
             "model": df["model"],
             "model_version": version,
             "risk_score": scores.astype("float32"),
             "risk_band": assign_band(scores, bands),
-        }))
+        })
+        # Write each chunk straight away: all chunks together would not fit in memory for all models.
+        # Chunks hold whole dates, so ranking inside a chunk is the same as ranking per date.
+        target = f"CREATE OR REPLACE TABLE {args.out_table} AS" if n_parts == 0 else f"INSERT INTO {args.out_table}"
+        con.register("scores_df", part)
+        con.execute(f"""
+            {target}
+            SELECT CAST(date AS DATE) AS date, serial_number, model, model_version, risk_score, risk_band,
+                   CAST(row_number() OVER (PARTITION BY date ORDER BY risk_score DESC, serial_number) AS INTEGER)
+                     AS rank_in_day
+            FROM scores_df
+        """)
+        con.unregister("scores_df")
+        n_parts += 1
         print(f"  scored {a}..{b}: {len(df):,} rows  ({time.time() - t0:.0f}s)")
 
-    if not parts:
+    if n_parts == 0:
         raise SystemExit("No rows were scored; check the date range and table.")
-    out = pd.concat(parts, ignore_index=True)
-    con.register("scores_df", out)
-    con.execute(f"""
-        CREATE OR REPLACE TABLE {args.out_table} AS
-        SELECT CAST(date AS DATE) AS date, serial_number, model, model_version, risk_score, risk_band,
-               CAST(row_number() OVER (PARTITION BY date ORDER BY risk_score DESC, serial_number) AS INTEGER)
-                 AS rank_in_day
-        FROM scores_df
-    """)
-    con.unregister("scores_df")
 
     n, drives, days = con.execute(
         f"SELECT COUNT(*), COUNT(DISTINCT serial_number), COUNT(DISTINCT date) FROM {args.out_table}").fetchone()

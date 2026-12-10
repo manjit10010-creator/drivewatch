@@ -17,7 +17,7 @@ import numpy as np
 
 DB_PATH = "data/gold/drivewatch.duckdb"
 FEATURES_FILE = "reports/selected_features_25.txt"
-BANDS_FILE = "reports/risk_bands.json"
+BANDS_FILE = "reports/risk_bands_v2.json"  # model version 2
 QUANTILES = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.99, 0.999]
 FLOOR = 1e-4  # smallest share used for a bin, so an empty bin does not give infinity
 

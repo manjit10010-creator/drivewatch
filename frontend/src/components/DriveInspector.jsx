@@ -15,10 +15,10 @@ import RiskBadge from './RiskBadge'
 import WhyThisScore from './WhyThisScore'
 import WhatIf from './WhatIf'
 
-// Same thresholds as reports/risk_bands.json. Update here if the bands change.
+// Same thresholds as reports/risk_bands_v2.json (model version 2). Update here if the bands change.
 const SCORE_LINES = [
-  { y: 0.2907, label: 'high', color: '#f87171' },
-  { y: 0.0473, label: 'medium', color: '#fbbf24' },
+  { y: 0.3464, label: 'high', color: '#f87171' },
+  { y: 0.0632, label: 'medium', color: '#fbbf24' },
 ]
 
 const SOURCE_NOTE =

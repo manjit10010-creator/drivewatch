@@ -24,13 +24,13 @@ import duckdb
 SRC = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(SRC / "features"), str(SRC / "models")]
 
-from build_features import COUNTERS, DB_PATH, DEV_MODELS, TMP_DIR
+from build_features import COUNTERS, DB_PATH, TMP_DIR
 from build_scoring_features import WINDOWS, base_columns, feature_expressions, read_feature_names
 from retrain import check_day_drift, describe, ensure_tables, load_reference
 from score_fleet import assign_band, load_production_model, predict
 
 FEATURES_FILE = "reports/selected_features_25.txt"
-BANDS_FILE = "reports/risk_bands.json"
+BANDS_FILE = "reports/risk_bands_v2.json"  # model version 2 (trained on all drive models)
 LOOKBACK = 120               # same history length as build_scoring_features.py
 DAY_COUNT_TOLERANCE = 0.10   # same rule as quality_checks.py
 
@@ -60,7 +60,6 @@ def check_day(con, day):
 def build_day_features(con, day, names):
     """Create temp table day_features with the model's features for one date."""
     exprs = feature_expressions()
-    models = ", ".join(f"'{m}'" for m in DEV_MODELS)
     # Only information known on `day` is used to leave drives out: a failure BEFORE this date.
     con.execute(f"""
         CREATE OR REPLACE TEMP TABLE base AS
@@ -68,9 +67,8 @@ def build_day_features(con, day, names):
                CAST(date AS DATE) - DATE '2000-01-01' AS day_num,
                serial_number, model, {", ".join(base_columns())}
         FROM fact_daily_smart
-        WHERE model IN ({models})
-          AND date >= DATE '{day}' - {LOOKBACK} AND date <= DATE '{day}'
-          AND serial_number NOT IN (SELECT serial_number FROM excluded_drives)
+        WHERE date >= DATE '{day}' - {LOOKBACK} AND date <= DATE '{day}'
+          AND serial_number NOT IN (SELECT serial_number FROM excluded_drives_all)
           AND serial_number NOT IN
               (SELECT serial_number FROM fact_failures WHERE failure_date < DATE '{day}')
     """)

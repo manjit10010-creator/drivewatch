@@ -35,6 +35,8 @@ def parse_args():
     p.add_argument("--features-file", default="reports/selected_features_25.txt")
     p.add_argument("--table", default="features_scoring")
     p.add_argument("--all-models", action="store_true")
+    p.add_argument("--chunks", type=int, default=1,
+                   help="build in N drive groups (hash of serial_number) to save memory")
     return p.parse_args()
 
 
@@ -119,9 +121,10 @@ def main():
     print(f"Scoring dates {args.start} to {end}  (last day in fact_daily_smart: {last_day}, lookback {args.lookback} days)")
 
     if args.all_models:
-        model_filter = "TRUE"
+        model_filter, excluded, ref_table = "TRUE", "excluded_drives_all", "features_daily_all"
     else:
         model_filter = "model IN (" + ", ".join(f"'{m}'" for m in DEV_MODELS) + ")"
+        excluded, ref_table = "excluded_drives", "features_daily"
 
     base = f"""
     CREATE OR REPLACE TEMP TABLE base AS
@@ -131,7 +134,12 @@ def main():
            {", ".join(base_columns())}
     FROM fact_daily_smart
     WHERE {model_filter}
-      AND serial_number NOT IN (SELECT serial_number FROM excluded_drives)
+      AND serial_number NOT IN (SELECT serial_number FROM {excluded})
+      AND hash(serial_number) % {args.chunks} = CHUNK_NO
+      -- same rule as daily.py: no drive-days after the drive's recorded failure
+      AND NOT EXISTS (SELECT 1 FROM fact_failures ff
+                      WHERE ff.serial_number = fact_daily_smart.serial_number
+                        AND ff.failure_date < CAST(fact_daily_smart.date AS DATE))
       AND CAST(date AS DATE) >= CAST('{args.start}' AS DATE) - {args.lookback}
       AND CAST(date AS DATE) <= CAST('{end}' AS DATE)
     """
@@ -149,22 +157,25 @@ def main():
     used =[w for w in WINDOWS if re.search(rf"OVER {w}\b", select_list)]
     window_clause = ("WINDOW " + ", ".join(f"{w} AS ({WINDOWS[w]})" for w in used)) if used else ""
     final = f"""
-    CREATE OR REPLACE TABLE {args.table} AS
-    WITH f AS (
+    TARGET_SQL
+    SELECT * FROM (
         SELECT date, serial_number, model, {select_list}
         FROM step
         {window_clause}
-    )
-    SELECT * FROM f WHERE date >= CAST('{args.start}' AS DATE)
+    ) f
+    WHERE date >= CAST('{args.start}' AS DATE)
     """
 
-    print("1/3 base table...")
-    con.execute(base)
-    print(f"    {con.execute('SELECT COUNT(*) FROM base').fetchone()[0]:,} rows read  ({time.time() - t0:.0f}s)")
-    print("2/3 counter-increase flags...")
-    con.execute(step)
-    print(f"3/3 windows and write to {args.table}...")
-    con.execute(final)
+    for i in range(args.chunks):
+        label = f"chunk {i + 1}/{args.chunks}: " if args.chunks > 1 else ""
+        target = f"CREATE OR REPLACE TABLE {args.table} AS" if i == 0 else f"INSERT INTO {args.table}"
+        print(f"{label}1/3 base table...")
+        con.execute(base.replace("CHUNK_NO", str(i)))
+        print(f"    {con.execute('SELECT COUNT(*) FROM base').fetchone()[0]:,} rows read  ({time.time() - t0:.0f}s)")
+        print(f"{label}2/3 counter-increase flags...")
+        con.execute(step)
+        print(f"{label}3/3 windows and write to {args.table}...")
+        con.execute(final.replace("TARGET_SQL", target))
 
     n, drives, d0, d1, nd = con.execute(
         f"SELECT COUNT(*), COUNT(DISTINCT serial_number), MIN(date), MAX(date), COUNT(DISTINCT date) FROM {args.table}"
@@ -177,30 +188,30 @@ def main():
         if share and share > 0:
             print(f"  {name:<28} {share:.1%}")
 
-    # Train/serve consistency: same days in features_daily must match column by column.
+    # Train/serve consistency: same days in the training features table must match column by column.
     tables = {r[0] for r in con.execute("SHOW TABLES").fetchall()}
-    if "features_daily" in tables:
+    if ref_table in tables:
         overlap = con.execute(
-            f"SELECT COUNT(*) FROM {args.table} s JOIN features_daily f USING (date, serial_number)"
+            f"SELECT COUNT(*) FROM {args.table} s JOIN {ref_table} f USING (date, serial_number)"
         ).fetchone()[0]
         if overlap == 0:
-            print("\nNo days in common with features_daily, so no consistency check was possible.")
+            print(f"\nNo days in common with {ref_table}, so no consistency check was possible.")
         else:
             sc = con.execute(
-                f"SELECT COUNT(*) FROM {args.table} WHERE date <= (SELECT MAX(date) FROM features_daily)"
+                f"SELECT COUNT(*) FROM {args.table} WHERE date <= (SELECT MAX(date) FROM {ref_table})"
             ).fetchone()[0]
             fc = con.execute(
-                f"SELECT COUNT(*) FROM features_daily WHERE date BETWEEN CAST('{args.start}' AS DATE) "
+                f"SELECT COUNT(*) FROM {ref_table} WHERE date BETWEEN CAST('{args.start}' AS DATE) "
                 f"AND CAST('{end}' AS DATE)"
             ).fetchone()[0]
-            print(f"\nConsistency check against features_daily: {overlap:,} drive-days in common "
+            print(f"\nConsistency check against {ref_table}: {overlap:,} drive-days in common "
                   f"(scoring rows in range {sc:,}, features_daily rows in range {fc:,})")
             cases = ", ".join(
                 f"SUM(CASE WHEN (s.{c} IS NULL) <> (f.{c} IS NULL) OR abs(s.{c} - f.{c}) > 0.001 "
                 f"THEN 1 ELSE 0 END) AS {c}" for c in wanted
             )
             row = con.execute(
-                f"SELECT {cases} FROM {args.table} s JOIN features_daily f USING (date, serial_number)"
+                f"SELECT {cases} FROM {args.table} s JOIN {ref_table} f USING (date, serial_number)"
             ).fetchone()
             bad = {c: int(v or 0) for c, v in zip(wanted, row)}
             total = sum(bad.values())

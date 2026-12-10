@@ -23,6 +23,7 @@ def parse_args():
     p.add_argument("--report", default="reports/final_validation.json")
     p.add_argument("--seed-key", default="seed1", help="which seed's validation metrics to attach")
     p.add_argument("--name", default="drivewatch-risk")
+    p.add_argument("--note", default="chosen on validation only; test period not used; dev sample (3 drive models)", help="text stored as the version's note tag")
     return p.parse_args()
 
 
@@ -57,8 +58,7 @@ def main():
     versions = client.search_model_versions(f"name='{args.name}'")
     latest = str(max(int(v.version) for v in versions))
     client.set_registered_model_alias(args.name, "production", latest)
-    client.set_model_version_tag(args.name, latest, "note",
-                                 "chosen on validation only; test period not used; dev sample (3 drive models)")
+    client.set_model_version_tag(args.name, latest, "note", args.note)
     print(f"Registered {args.name} version {latest} with alias 'production' ({len(feats)} features).")
     print(f"Validation PR-AUC of this seed: {metrics.get('validation.pr_auc', float('nan')):.4f}")
 
