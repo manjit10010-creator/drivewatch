@@ -1,0 +1,89 @@
+{
+  "meta": {
+    "table": "features_daily_all",
+    "eval": "time split (validation period)",
+    "train": [
+      "2025-02-01",
+      "2025-11-30"
+    ],
+    "val": [
+      "2026-01-01",
+      "2026-03-31"
+    ],
+    "neg_frac": 0.03,
+    "n_features": 49,
+    "dropped": [
+      "days_since_first_nonzero_smart_5",
+      "days_since_first_nonzero_smart_187",
+      "days_since_first_nonzero_smart_188",
+      "days_since_first_nonzero_smart_197",
+      "days_since_first_nonzero_smart_198",
+      "days_since_first_nonzero_smart_199",
+      "days_in_data"
+    ],
+    "params": {
+      "objective": "binary",
+      "learning_rate": 0.05,
+      "num_leaves": 15,
+      "min_child_samples": 500,
+      "feature_fraction": 0.8,
+      "bagging_fraction": 0.8,
+      "bagging_freq": 1,
+      "lambda_l2": 1.0,
+      "scale_pos_weight": 1.0,
+      "num_threads": 12,
+      "seed": 1,
+      "verbose": -1
+    },
+    "seed": 1,
+    "top_features_by_gain": {
+      "smart_197_raw": 0.2995494094749061,
+      "err_days30_smart_197": 0.1863444093502469,
+      "smart_5_raw": 0.10467300586230036,
+      "err_days30_smart_5": 0.0906372309433341,
+      "err_days30_smart_187": 0.06135557358439113,
+      "miss_smart_197": 0.039596048631882215,
+      "smart_193_raw": 0.03551764360278811,
+      "smart_12_raw": 0.027405996731826473,
+      "smart_9_raw": 0.025776897968404936,
+      "smart_187_raw": 0.02242980693740104,
+      "temp_std_30": 0.010513295714982922,
+      "delta30_smart_188": 0.008860705251504583,
+      "smart_198_raw": 0.008621624779265013,
+      "delta30_smart_197": 0.008330266942480565,
+      "delta30_smart_187": 0.007941709622368487
+    }
+  },
+  "results": {
+    "lgbm_all50_s1_200trees": {
+      "rows": 30595814,
+      "positives": 30801,
+      "pr_auc": 0.13448780525198326,
+      "pr_auc_random_baseline": 0.0010067063422466878,
+      "roc_auc": 0.8886237827172309,
+      "recall_at_fpr": {
+        "0.01": 0.5711502873283335,
+        "0.001": 0.25560858413687865
+      },
+      "weekly": {
+        "base_rate_drive_weeks": 0.0013126810264033578,
+        "weeks": 13,
+        "top20": {
+          "mean_precision": 0.6038461538461537,
+          "true_picks": 157,
+          "picks": 260
+        },
+        "top50": {
+          "mean_precision": 0.4892307692307692,
+          "true_picks": 318,
+          "picks": 650
+        },
+        "top100": {
+          "mean_precision": 0.40153846153846157,
+          "true_picks": 522,
+          "picks": 1300
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "meta": {
+    "model": "drivewatch-risk",
+    "version": 2,
+    "table": "features_daily_all",
+    "start": "2026-01-01",
+    "end": "2026-03-31",
+    "rows": 30595814,
+    "positives": 30801,
+    "pr_auc": 0.13341857179752495
+  },
+  "thresholds": {
+    "high": 0.3464183509349823,
+    "medium": 0.0632300078868866,
+    "very_high_info": 0.8350081443786621
+  },
+  "stats": {
+    "high": {
+      "false_alarm_rate": 0.01,
+      "recall": 0.56955942988864,
+      "share_flagged": 0.010563340462195253
+    },
+    "medium": {
+      "false_alarm_rate": 0.05,
+      "recall": 0.7170221746047206,
+      "share_flagged": 0.05067153957727681
+    },
+    "very_high_info": {
+      "false_alarm_rate": 0.001,
+      "recall": 0.2541800590889906,
+      "share_flagged": 0.0012549102305302287
+    }
+  }
+}
