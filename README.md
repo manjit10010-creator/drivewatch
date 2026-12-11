@@ -4,6 +4,18 @@ DriveWatch scores every hard drive in a fleet each day for its chance of failing
 
 **Status:** all six phases are done. The production model (`drivewatch-risk` version 2) covers every drive model in the fleet and was tested once on a held-out month (May 2026): PR-AUC 0.125, and the `high` band caught 58.5% of failing drive-days at 1.09% false alarms. Not done: a scheduled daily run and a demo video. Model details: [`docs/model_card.md`](docs/model_card.md); reasons for each choice: [`docs/decisions.md`](docs/decisions.md).
 
+## Screenshots
+
+**Fleet board:** every drive ranked by its risk of failing within 30 days, with a badge on drives that stopped sending readings.
+
+![Fleet board](docs/images/fleet-board.png)
+
+| Drive page: score history and SMART charts | What-if panel: change any of the 25 inputs and rescore |
+|---|---|
+| ![Drive page](docs/images/drive-page.png) | ![What-if panel](docs/images/what-if.png) |
+| **Pipeline status:** drift and the retrain rule, with limits as dashed lines | **Time machine:** the riskiest drives on a past day and what happened to them |
+| ![Pipeline status](docs/images/pipeline-status.png) | ![Time machine](docs/images/time-machine.png) |
+
 ## Problem framing
 
 The question DriveWatch answers: **which drives in the fleet should be replaced first, before they fail?**
