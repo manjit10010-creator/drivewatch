@@ -268,3 +268,112 @@ The weekly precision at top K (0.54 at K = 20) is about twice the distinct-drive
 - **Not covered:** `run_day` (the feature SQL and the scoring) and `compare_with_stored`.
 - **`tests/test_add_url.py` (5 tests, no network):** run in the Windows venv (`python -m pytest -q`), not in `run_tests.ps1`, because they need the ingest packages. They depend on the file-name pattern in `src/ingest/scraper.py`.
 - Still without tests: the frontend.
+
+## Full fleet: why the model was widened to all drive models (2026-12-09)
+
+- **Problem:** version 1 was trained and validated on three development models (about 26% of the fleet), but the daily run scores every drive.
+- **Measured:** version 1 on full-fleet validation (30,595,814 drive-days, 30,801 positives, all models): PR-AUC 0.0441, recall 0.517 at 1% false alarms. On the three development models it still gives 0.1908, so the drop comes from the other models. On the 45 drive models with no validation failures (mostly SSD and boot drives) it flagged 11.3% of drive-days as `high`; a model trained on all models flagged 0.3%.
+- **Size of the change:** 86 drive models, 159.9M drive-days in the feature period (3.44 times the development sample), 3,781 training failures (development sample 1,102) and 1,029 validation failures (325). About 37 models have any training failure; the top 20 hold about 94% of them.
+- **Decision:** train, score and monitor on all drive models. The development-sample tables are kept unchanged; the full-fleet tables get the suffix `_all`, so nothing evaluated earlier was overwritten.
+
+## Full fleet: model-name merge (2026-12-09)
+
+- One drive model appeared under two names: `WUH721816ALE6L4` and `WDC WUH721816ALE6L4`. It was the only such pair found.
+- **Decision:** `MODEL_ALIASES` in `src/etl/build_gold.py` maps the short name to `WDC WUH721816ALE6L4` when gold is built. `dim_model` went from 86 to 85 rows; row, drive and failure counts per quarter did not change.
+- Gold was backed up first (`data/gold/drivewatch_before_merge.duckdb`).
+- **Open:** `reference/model_specs.csv` still uses the old spelling, so `load_specs.py` warns about it.
+
+## Full fleet: labels and features, built in chunks (2026-12-09)
+
+- `build_labels.py` and `build_features.py` got a `--suffix` option. With `_all` they write `labels_h30_all`, `excluded_drives_all` and `features_daily_all`. Labels end on 2026-05-31, as before.
+- `labels_h30_all`: 169,312,229 rows, 369,362 drives, 180,669 positives (0.1067%), checks 0/0. `excluded_drives_all`: 38 drives that report again after their first failure (the development rule, now on all models).
+- **Chunked build:** 160M rows do not fit in the 8 GB that Docker has. `build_features.py --chunks N` builds the drives in N groups (`hash(serial_number) % N`). Every window is computed per drive, so the result is the same as one build. `--chunks 4` took 4,547 s (about 76 minutes).
+- `features_daily_all`: 159,854,891 rows, 368,967 drives, 62 columns, 170,292 positives; row check against the labels and window check passed.
+- `train_lgbm.py --chunk-days` (default 10) scores validation in date chunks for the same reason. With all 49 features, chunks of 10 days ran out of memory; 4 days worked.
+
+## Full fleet: variant study (2026-12-10, validation only)
+
+Five variants trained on `features_daily_all` with the version 1 recipe (all positives plus 3% of healthy rows, 200 trees, 15 leaves, min child 500), each with seeds 1 and 2. Training set: 3,028,655 rows, 106,866 positives. Validation is exact (never sampled).
+
+| Variant | PR-AUC (mean of seeds 1 and 2) |
+|---|---|
+| `base25`: the 25 version 1 features | 0.1334 |
+| plus `manufacturer` | 0.1335 |
+| minus `smart_9_raw`, `smart_12_raw`, `smart_193_raw` | 0.1338 |
+| `mfr_nl`: plus `manufacturer`, minus those three | 0.1388 |
+| all 49 features | 0.1348 |
+
+Only `mfr_nl` was clearly above the rest, so `base25` and `mfr_nl` went to the 5-seed run. A per-model look (seed 1) gave pooled PR-AUC 0.1334 against 0.1395 for `mfr_nl`: flat on the three development models (0.1933 against 0.1898), better on the other 31 models with failures (0.1117 against 0.1215), and worse on false alarms for models with no failures (0.3% against 0.9%). About 17 of the 25 largest models improved and 7 got worse. No full-fleet logistic-regression baseline was run.
+
+## Full fleet: 5-seed run and the choice of `base25` (2026-12-10, validation only)
+
+`src/models/final_model_v2.py`, 5 seeds per variant, reports in `reports/final2_<variant>_validation.json`.
+
+| Mean of 5 seeds | `mfr_nl` | `base25` |
+|---|---|---|
+| PR-AUC | 0.1382 (0.1371 to 0.1395) | 0.1317 (0.1289 to 0.1334) |
+| ROC-AUC | 0.864 | 0.892 |
+| Recall at 1% / 0.1% false alarms | 0.573 / 0.265 | 0.571 / 0.253 |
+| Weekly precision at 20 / 50 / 100 | 0.66 / 0.51 / 0.42 | 0.63 / 0.47 / 0.39 |
+
+Business view (13 weekly decisions, 1,644 distinct drives fail; distinct failing drives caught, mean of 5 seeds): K = 20: `mfr_nl` 104.6, `base25` 93.2; K = 50: 193.0 and 197.8; K = 100: 270.0 and 256.4. Rule `smart_5` + `smart_197`: 31, 60, 106. Random: 0.2, 0.9, 0.9.
+
+- **Decision: `base25`.** The PR-AUC gain of `mfr_nl` is real (the seed ranges do not overlap), but in the business view the gap is 5 to 12 drives out of 1,644, under one point of recall, and `base25` is ahead at 50 picks a week. `base25` keeps the same 25 inputs, so the API, the daily run, the what-if panel and the drift report needed no schema change. `mfr_nl` would have needed a `manufacturer` input everywhere, with category handling that matches training.
+- **Seed 1 is the registered model,** the same rule as version 1 (fixed in advance, not picked by score). For `base25` seed 1 happens to be the best of the five (0.1334), so the registered model's validation figure sits at the top of the range.
+- Seeds only change LightGBM's randomness, not the fixed 3% training sample, so the seed range understates the real uncertainty.
+
+## Registry version 2 and new risk bands (2026-12-10)
+
+- `data/models/final2_base25_s1.txt` is registered as `drivewatch-risk` **version 2** with alias `production`. `register_model.py` got a `--note` option; the note reads "full fleet (85 models), base25, seed 1; validation only; test not used". Version 1 stays in the registry.
+- New bands from full-fleet validation in `reports/risk_bands_v2.json`: `high` >= 0.3464 (1% false-alarm level, recall 0.570, 1.06% of drive-days flagged), `medium` >= 0.0632 (5% level, recall 0.717). The 0.1% level (0.8350, recall 0.254) is recorded for information only. `reports/risk_bands.json` (version 1) is unchanged.
+- The two band lines in `DriveInspector.jsx` are still hard-coded (now 0.3464 and 0.0632). Reading them from the API would remove that step.
+
+## Serving version 2 on all drive models (2026-12-11)
+
+- `predict.py`, `daily.py`, `drift.py` and `score_fleet.py` read `risk_bands_v2.json`.
+- `daily.py` scores every drive model and leaves out the drives in `excluded_drives_all`.
+- `build_scoring_features.py --all-models` uses `excluded_drives_all`, compares its output with `features_daily_all`, accepts `--chunks N`, and leaves out drive-days after a recorded failure (the same rule as `daily.py`).
+- `score_fleet.py` writes each 10-day chunk as it goes, because all models do not fit in memory at once, and checks the registry model against `final2_base25_s1.txt`.
+- New `src/pipeline/backfill_drift.py` writes drift rows and run-log rows for dates scored in bulk.
+
+## Bulk rebuild instead of a day-by-day replay (2026-12-11)
+
+- **Problem:** a dry run of `daily.py` on 2026-06-30 for all models scored 355,218 drives (1.19% `high`) but took 293 s, because each day rereads 120 days of history. Replaying June to September day by day would take about 10 hours. Its features matched the stored version 1 rows on all 94,810 development-sample drives (0 mismatches).
+- **Decision:** rebuild the score tables in bulk (about 30 minutes in all) and keep the daily run for single new days.
+- Version 1 tables were renamed, not dropped: `features_scoring_v1`, `fleet_scores_v1`, `features_history_v1`, `fleet_scores_history_v1`, `drift_daily_v1`, `drift_features_v1`, `pipeline_runs_v1`.
+- `features_history` / `fleet_scores_history` (January to March 2026, the time machine and the drift reference): 30,595,814 rows, 351,074 drives, **0 mismatches** against `features_daily_all`.
+- `features_scoring` / `fleet_scores` (June to September 2026): 43,953,962 rows, 374,691 drives, 122 days. On 2026-09-30: 369,936 drives (low 348,414, medium 16,804, high 4,718).
+- Drift backfill, June to September: features over PSI 0.25: 0 on every day except 1 on 24 to 26 June; `high` share 1.07 to 1.22 times validation (version 1 had 1.37 to 1.71 times on Q3); recall of the `high` band (from 30 July) 0.550 to 0.607; no retrain streaks.
+- **Not re-derived:** the retrain-rule limits (PSI 0.25 on 3 features, share 2 times or 0.5 times, recall 0.45) are the ones set on the development sample. On full-fleet validation the `high` band's recall is 0.570, so 0.45 has less room than before. Monthly windows on full-fleet validation were not checked.
+
+## Daily run against the bulk tables: the 59-drive gap (2026-12-11)
+
+- `daily.py --dry-run` on 2026-09-30 against the bulk tables: 0 drives on one side only, 1 feature mismatch, 406 score or rank mismatches.
+- **Cause:** 59 TOSHIBA MG08ACA16TA drives sent no readings from 2026-05-30 until 2026-09-03 or 04, longer than the daily run's 120-day lookback. For one of them a counter rose during the gap. The bulk build sees the whole history (as training did); the daily run does not. One changed feature value moves that drive's score and the ranks of the drives around it.
+- **Decision:** accept the bulk tables and document the limit. A drive that comes back after a gap of more than about 90 days can get slightly different features in the daily run. A longer lookback would make the daily run, already 4 to 5 minutes, slower.
+
+## `MIN_FILLED` 20 to 19 (2026-12-11)
+
+- On all models (43,953,962 drive-days in `features_scoring`): 98.98% have 25 of 25 features, 0.84% have 24, and the lowest is 19 (0.12%).
+- Below 20: every drive-day of the boot drive `DELLBOSS VD` (52,292), which never reports temperature or SMART 9, 12 or 193, plus a few hundred hard-drive days without readings (ST24000NM002H 410, ST16000NM001G 86, others under 50).
+- **Decision:** `MIN_FILLED = 19`, so `/predict` and the what-if panel accept every drive the pipeline scores. Empty or near-empty requests are still rejected. The tests use `MIN_FILLED` by name, so they did not need changing.
+
+## The one-time test on May 2026 (2026-12-11)
+
+- **Frozen before the run:** registry version 2, bands from `risk_bands_v2.json`, `features_daily_all` for 2026-05-01 to 2026-05-31. `src/models/final_test.py` refuses a second run. Results in `reports/final_test_v2.json` and `.txt`.
+- **Data:** 10,899,205 drive-days, 11,348 positives (0.1041%), 354,398 drives, 80 drive models.
+
+| Measure | Validation | Test (May 2026) |
+|---|---|---|
+| PR-AUC | 0.1334 | 0.1249 |
+| ROC-AUC | 0.8914 | 0.8890 |
+| Recall at 1% / 0.1% false alarms | 0.570 / 0.254 | 0.576 / 0.251 |
+| `high` band (0.3464): recall / false alarms / precision | 0.570 / 1% / - | 0.585 / 1.09% / 5.29% |
+| `medium` band (0.0632): recall / false alarms | 0.717 / 5% | 0.689 / 4.58% |
+| Weekly precision at 20 / 50 / 100 | 0.64 / 0.49 / 0.40 | 0.55 / 0.47 / 0.41 |
+| Rule `smart_5` + `smart_197`: PR-AUC | - | 0.0236 |
+
+- **Business view on May** (5 weekly decisions, 855 distinct failing drives; caught by model / rule / random): K = 20: 44 / 11 / 0.1; K = 50: 89 / 17 / 0.1; K = 100: 146 / 35 / 0.7. Totals cannot be compared with validation's 13 weeks; compare policies within May.
+- **Reading:** PR-AUC dropped from 0.1334 to 0.1249, a modest drop for a model chosen on validation. The frozen bands held: false alarms 1.09% and 4.58% against the 1% and 5% they were set for.
+- **Per model:** strong on HGST HUH721212ALE600 (PR-AUC 0.622), WUH722222ALE6L4 (0.362), ST12000NM0008 (0.321), ST16000NM001G (0.267) and MG07ACA14TA (0.230). Weak on ST24000NM002H (0.011; `high` recall 0.017 on 991 positives, the third-largest failure source), TOSHIBA MG11ACA24TE (0.002), MG08ACA16TEY (0.019), WDC WUH721816ALE6L0 (0.026) and WDC WUH721816ALE6L4 (0.045). The 50 models with no May failures had 0.37% `high` false alarms.
+- **Rule from here on:** May 2026 is used. Nothing may be tuned or chosen on it, and it stays out of any retraining window.
