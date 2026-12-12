@@ -4,6 +4,12 @@ DriveWatch scores every hard drive in a fleet each day for its chance of failing
 
 **Status:** all six phases are done. The production model (`drivewatch-risk` version 2) covers every drive model in the fleet and was tested once on a held-out month (May 2026): PR-AUC 0.125, and the `high` band caught 58.5% of failing drive-days at 1.09% false alarms. Not done: a scheduled daily run and a demo video. Model details: [`docs/model_card.md`](docs/model_card.md); reasons for each choice: [`docs/decisions.md`](docs/decisions.md).
 
+## Demo video
+
+A walkthrough of how DriveWatch works and a tour of the app.
+
+[![DriveWatch demo video](https://img.youtube.com/vi/HnOX_ZGJ3x0/hqdefault.jpg)](https://youtu.be/HnOX_ZGJ3x0)
+
 ## Screenshots
 
 **Fleet board:** every drive ranked by its risk of failing within 30 days, with a badge on drives that stopped sending readings.
